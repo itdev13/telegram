@@ -318,11 +318,15 @@ function createWebhooksRouter(
           }
         }
 
-        // Update activity timestamp (skip if phoneConfig is null — phone may have disconnected)
-        await Installation.updateOne(
-          { locationId, phoneConfig: { $ne: null } },
-          { $set: { 'phoneConfig.lastActivityAt': new Date() } },
-        );
+        // Update activity timestamp (best-effort — must not fail a delivered message)
+        try {
+          await Installation.updateOne(
+            { locationId, phoneConfig: { $ne: null } },
+            { $set: { 'phoneConfig.lastActivityAt': new Date() } },
+          );
+        } catch (tsErr) {
+          console.error(`[Outbound] activity timestamp update failed for ${locationId}: ${tsErr.message}`);
+        }
       } else {
         // Bot connection — existing flow (fetch bot token here, not earlier)
         const botToken = await settingsService.getBotToken(locationId);
@@ -365,24 +369,34 @@ function createWebhooksRouter(
         }
       }
 
-      // Step 4: Update message status in GHL
+      // ── The Telegram send above succeeded. From here on, any failure is
+      // POST-DELIVERY bookkeeping (status update, logging, billing) and must NOT
+      // flip the message to 'failed' — the customer already received it. Each step
+      // is best-effort so one failing step can't undo the others or skip billing.
+
+      // Step 4: Mark delivered in GHL (updateMessageStatus swallows its own errors)
       await ghlService.updateMessageStatus(locationId, messageId, 'delivered');
 
-      // Step 5: Log the message
-      await MessageLog.create({
-        locationId,
-        direction: MessageDirection.OUTBOUND,
-        telegramChatId,
-        ghlMessageId: messageId,
-        telegramMessageId: telegramMessageId || undefined,
-        status: MessageStatus.DELIVERED,
-      });
+      // Step 5: Log the message (best-effort)
+      try {
+        await MessageLog.create({
+          locationId,
+          direction: MessageDirection.OUTBOUND,
+          telegramChatId,
+          ghlMessageId: messageId,
+          telegramMessageId: telegramMessageId || undefined,
+          status: MessageStatus.DELIVERED,
+        });
+      } catch (logErr) {
+        console.error(`[Outbound] MessageLog failed for ${messageId} (delivered anyway): ${logErr.message}`);
+      }
 
       console.log(
         `Outbound message synced: GHL message ${messageId} → Telegram chat ${telegramChatId}`,
       );
 
-      // Step 6: Charge for outbound message (fire-and-forget)
+      // Step 6: Charge for outbound message (fire-and-forget) — tied to the SEND,
+      // not to the bookkeeping above, so a delivered message is always billed.
       if (billingService && installation) {
         billingService
           .chargeForAction({
@@ -397,8 +411,10 @@ function createWebhooksRouter(
           .catch((err) => console.error(`[Billing] Outbound charge error: ${err.message}`));
       }
 
-      res.json({ ok: true });
+      return res.json({ ok: true });
     } catch (error) {
+      // Reached only if the Telegram SEND itself (or pre-send setup) failed —
+      // the customer did NOT receive the message.
       console.error(`Failed to forward outbound message ${messageId} to Telegram`);
       console.error(
         `Error: ${error.message}` +
