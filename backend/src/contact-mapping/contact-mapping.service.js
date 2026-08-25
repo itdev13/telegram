@@ -56,6 +56,16 @@ class ContactMappingService {
     return { ghlContactId: contact.id, isNew: true };
   }
 
+  /**
+   * The GHL contact behind this chat was deleted. Drop the stale mapping and
+   * create a fresh contact + mapping. Returns the new ghlContactId.
+   */
+  async recreateContact(locationId, telegramUser, chatId, source = 'bot', connectionId = '') {
+    await ContactMapping.deleteOne({ locationId, telegramChatId: chatId });
+    console.warn(`Stale mapping removed (contact deleted) for chat ${chatId} in ${locationId} — recreating`);
+    return this.getOrCreateContact(locationId, telegramUser, chatId, source, connectionId);
+  }
+
   async getTelegramChatId(locationId, ghlContactId) {
     const mapping = await ContactMapping.findOne({
       locationId,

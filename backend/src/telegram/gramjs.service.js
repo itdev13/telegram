@@ -388,14 +388,32 @@ class GramJsService {
         }
       }
 
-      // Step 8: Forward to GHL
-      const result = await this.ghlService.addInboundMessage(locationId, {
-        conversationProviderId: installation.conversationProviderId,
-        contactId: ghlContactId,
-        message: messageText || undefined,
-        attachments: attachments.length > 0 ? attachments : undefined,
-        altId: String(chatIdNum),
-      });
+      // Step 8: Forward to GHL. If the GHL contact was deleted, recreate it once
+      // (drop stale mapping → new contact) and retry, instead of looping forever.
+      let activeContactId = ghlContactId;
+      let result;
+      try {
+        result = await this.ghlService.addInboundMessage(locationId, {
+          conversationProviderId: installation.conversationProviderId,
+          contactId: activeContactId,
+          message: messageText || undefined,
+          attachments: attachments.length > 0 ? attachments : undefined,
+          altId: String(chatIdNum),
+        });
+      } catch (err) {
+        if (!err.contactDeleted) throw err;
+        const recreated = await this.contactMapping.recreateContact(
+          locationId, telegramUser, chatIdNum, 'phone',
+        );
+        activeContactId = recreated.ghlContactId;
+        result = await this.ghlService.addInboundMessage(locationId, {
+          conversationProviderId: installation.conversationProviderId,
+          contactId: activeContactId,
+          message: messageText || undefined,
+          attachments: attachments.length > 0 ? attachments : undefined,
+          altId: String(chatIdNum),
+        });
+      }
 
       // Step 9: Log the message
       await MessageLog.create({

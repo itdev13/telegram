@@ -27,9 +27,15 @@ function createSettingsRouter(settingsService, gramJsService, ssoMiddleware) {
       const botConnected = !!(botConfig && botConfig.isActive);
       const phoneConnected = !!(phoneConfig && phoneConfig.isActive);
 
+      // A phone that was set up but is now inactive means Telegram revoked the
+      // session (user logged out / changed password / Telegram expired it). The
+      // owner must reconnect — surface it so the UI can prompt them.
+      const phoneSessionExpired = !!(phoneConfig && !phoneConfig.isActive);
+
       res.json({
         botConnected,
         phoneConnected,
+        phoneSessionExpired,
         bot: botConnected
           ? {
               username: botConfig.botUsername,

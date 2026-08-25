@@ -16,6 +16,7 @@ export default function App() {
   const [phoneInfo, setPhoneInfo] = useState(null);
   const [setupType, setSetupType] = useState(null); // null | 'bot' | 'phone'
   const [errorMsg, setErrorMsg] = useState('');
+  const [phoneExpired, setPhoneExpired] = useState(false);
 
   // Fetch config once SSO resolves
   useEffect(() => {
@@ -28,6 +29,7 @@ export default function App() {
         const config = await api.call('GET', `/settings/${user.locationId}`, ssoPayload);
         if (config.botConnected && config.bot) setBotInfo(config.bot);
         if (config.phoneConnected && config.phone) setPhoneInfo(config.phone);
+        setPhoneExpired(!!config.phoneSessionExpired);
         setAppState(config.botConnected || config.phoneConnected ? 'connected' : 'disconnected');
       } catch {
         setAppState('disconnected');
@@ -100,6 +102,22 @@ export default function App() {
   return (
     <div className="max-w-[720px] mx-auto px-6 py-8 min-h-screen">
       <Header botConnected={false} phoneConnected={false} />
+
+      {phoneExpired && !setupType && (
+        <div className="mb-6 flex gap-3 p-5 bg-amber-50 border border-amber-200 rounded-xl">
+          <div className="shrink-0 mt-0.5 text-amber-600"><AlertCircle /></div>
+          <div className="flex-1">
+            <h3 className="text-[15px] font-semibold text-amber-900 mb-1">
+              Your Telegram session expired
+            </h3>
+            <p className="text-sm text-amber-700">
+              Your phone connection was logged out on Telegram&apos;s side (a session was
+              terminated, or the account password changed). Reconnect your phone number below to
+              resume syncing messages.
+            </p>
+          </div>
+        </div>
+      )}
 
       {!setupType && (
         <ConnectionTypeSelector

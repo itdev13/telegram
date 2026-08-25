@@ -106,14 +106,32 @@ function createWebhooksRouter(
         }
       }
 
-      // Step 7: Push to GHL Conversations
-      const result = await ghlService.addInboundMessage(locationId, {
-        conversationProviderId: installation.conversationProviderId,
-        contactId: ghlContactId,
-        message: messageText || undefined,
-        attachments: attachments.length > 0 ? attachments : undefined,
-        altId: String(chatId),
-      });
+      // Step 7: Push to GHL Conversations. If the GHL contact was deleted, recreate
+      // it once and retry instead of failing every message forever.
+      let activeContactId = ghlContactId;
+      let result;
+      try {
+        result = await ghlService.addInboundMessage(locationId, {
+          conversationProviderId: installation.conversationProviderId,
+          contactId: activeContactId,
+          message: messageText || undefined,
+          attachments: attachments.length > 0 ? attachments : undefined,
+          altId: String(chatId),
+        });
+      } catch (err) {
+        if (!err.contactDeleted) throw err;
+        const recreated = await contactMappingService.recreateContact(
+          locationId, telegramUser, chatId, 'bot',
+        );
+        activeContactId = recreated.ghlContactId;
+        result = await ghlService.addInboundMessage(locationId, {
+          conversationProviderId: installation.conversationProviderId,
+          contactId: activeContactId,
+          message: messageText || undefined,
+          attachments: attachments.length > 0 ? attachments : undefined,
+          altId: String(chatId),
+        });
+      }
 
       // Step 8: Log the message
       await MessageLog.create({

@@ -111,22 +111,34 @@ class GhlService {
   // ── Inbound Messages (Telegram → GHL) ──────────────────────
 
   async addInboundMessage(locationId, payload) {
-    const res = await this._apiRequest(locationId, (token) =>
-      axios.post(
-        `${this.apiBase}/conversations/messages/inbound`,
-        {
-          type: 'Custom',
-          ...payload,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Version: this.apiVersion,
-            'Content-Type': 'application/json',
+    let res;
+    try {
+      res = await this._apiRequest(locationId, (token) =>
+        axios.post(
+          `${this.apiBase}/conversations/messages/inbound`,
+          {
+            type: 'Custom',
+            ...payload,
           },
-        },
-      ),
-    );
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Version: this.apiVersion,
+              'Content-Type': 'application/json',
+            },
+          },
+        ),
+      );
+    } catch (error) {
+      // Tag the "GHL contact was deleted" case so callers can drop the stale
+      // mapping, recreate the contact, and retry instead of looping forever.
+      const code = error?.response?.data?.canonicalCode || '';
+      const msg = error?.response?.data?.message || '';
+      if (code === 'CONVERSATIONS_CONTACT_DELETED' || /contact not found\/deleted/i.test(String(msg))) {
+        error.contactDeleted = true;
+      }
+      throw error;
+    }
 
     console.log(
       `Inbound message added: conversationId=${res.data.conversationId}, messageId=${res.data.messageId}`,
