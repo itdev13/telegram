@@ -341,20 +341,20 @@ class BillingService {
       return { allowed: true, status: 'ok' };
     }
 
-    // Step 1: fast path — persisted suspension (no API call).
+    // Look up the persisted suspension state.
     let effectiveCompanyId = companyId;
+    let isSuspended = false;
+    let suspendedScope = null;
+    let suspendedMessage = 'Wallet has insufficient funds';
     try {
       const inst = await Installation.findOne({ locationId })
         .select('companyId walletStatus walletScope walletMessage')
         .lean();
       effectiveCompanyId = companyId || inst?.companyId;
       if (inst?.walletStatus === 'insufficient') {
-        return {
-          allowed: false,
-          status: 'insufficient',
-          scope: inst.walletScope || null,
-          message: inst.walletMessage || 'Wallet has insufficient funds',
-        };
+        isSuspended = true;
+        suspendedScope = inst.walletScope || null;
+        suspendedMessage = inst.walletMessage || suspendedMessage;
       }
     } catch (err) {
       // On lookup failure, fail open (don't block delivery on our own DB error).
@@ -362,18 +362,40 @@ class BillingService {
       return { allowed: true, status: 'ok' };
     }
 
-    // Step 2: live (cached) funds check — closes the one-message-slip where a
-    // wallet drains but walletStatus hasn't flipped yet. null = undetermined → allow.
+    // Live (cached) funds check. CRUCIAL: we run this even when already suspended,
+    // so a location auto-recovers once the wallet is topped up — without waiting for
+    // a charge (which can't happen while blocked) or a manual UI "check again".
+    // null = undetermined (our token/API error) → fail open, don't block.
     const hasFunds = await this._hasFundsCached(effectiveCompanyId, locationId);
+
+    if (hasFunds === true) {
+      // Funds are available. If we were suspended, clear it now and resume.
+      if (isSuspended) {
+        await this._clearWalletSuspension(locationId);
+        console.log(`[Billing] Auto-recovered ${locationId} — wallet funded again, suspension cleared`);
+      }
+      return { allowed: true, status: 'ok' };
+    }
+
     if (hasFunds === false) {
-      // Persist so the UI banner shows and later checks are instant. Scope unknown
-      // from has-funds (boolean only) — a failed charge later fills in agency/location.
-      await this._suspendWallet(locationId, null, 'Wallet has insufficient funds');
+      // Genuinely no funds — persist/refresh the suspension and block.
+      await this._suspendWallet(locationId, suspendedScope, suspendedMessage);
       return {
         allowed: false,
         status: 'insufficient',
-        scope: null,
-        message: 'Wallet has insufficient funds',
+        scope: suspendedScope,
+        message: suspendedMessage,
+      };
+    }
+
+    // hasFunds === null: couldn't determine (token/API error). Preserve prior state —
+    // if previously suspended, keep blocking; otherwise allow.
+    if (isSuspended) {
+      return {
+        allowed: false,
+        status: 'insufficient',
+        scope: suspendedScope,
+        message: suspendedMessage,
       };
     }
 
