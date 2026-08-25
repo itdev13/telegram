@@ -440,12 +440,17 @@ function createWebhooksRouter(
           (error?.response?.data ? ` | Response: ${JSON.stringify(error.response.data)}` : ''),
       );
 
-      await ghlService.updateMessageStatus(
-        locationId,
-        messageId,
-        'failed',
-        error.message || 'Telegram send failed',
-      );
+      // Give the CRM an actionable reason. A dead/missing phone session (revoked on
+      // Telegram's side) is the common cause — surface it clearly so the user knows
+      // to reconnect their Telegram, rather than seeing a generic "failed".
+      const emsg = error.message || '';
+      const isPhoneDown =
+        /No active phone connection|AUTH_KEY_UNREGISTERED|SESSION_REVOKED/i.test(emsg);
+      const failReason = isPhoneDown
+        ? 'Telegram phone session expired — reconnect your phone in the app to send messages.'
+        : (emsg || 'Telegram send failed');
+
+      await ghlService.updateMessageStatus(locationId, messageId, 'failed', failReason);
 
       await MessageLog.create({
         locationId,
