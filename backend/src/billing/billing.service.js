@@ -81,6 +81,20 @@ class BillingService {
    * @param {number} [params.units=1] - Number of units (usually 1)
    * @returns {Object} { success, transactionId, chargeId, internalTesting }
    */
+  /**
+   * Charge-first decision: given a chargeForAction result, should the action proceed?
+   * Proceed when the charge succeeded. Also proceed when we couldn't charge for a
+   * server-config reason (meter not configured) — that's our gap, not the customer's,
+   * so we don't punish them by dropping messages. Block only on a real charge failure
+   * (e.g. insufficient funds).
+   */
+  shouldProceedAfterCharge(chargeResult) {
+    if (!chargeResult) return true; // billing disabled → don't block
+    if (chargeResult.success) return true;
+    if (chargeResult.meterMissing) return true; // config gap → allow
+    return false; // real failure (insufficient funds, etc.) → block
+  }
+
   async chargeForAction({ locationId, companyId, actionType, units = 1 }) {
     const unitPrice = this.getActionPrice(actionType);
     const meterId = this.getMeterId(actionType);
@@ -131,12 +145,13 @@ class BillingService {
       };
     }
 
-    // Skip charge if meter ID is not configured
+    // Skip charge if meter ID is not configured. This is a server config gap, NOT a
+    // funds problem — callers should still deliver the message (meterMissing=true).
     if (!meterId) {
       console.warn(
         `[Billing] Skipping charge — meterId not configured for action "${actionType}". Set METER_ID_* env vars.`,
       );
-      return { success: false, error: 'Meter ID not configured' };
+      return { success: false, meterMissing: true, error: 'Meter ID not configured' };
     }
 
     // Create pending transaction
@@ -222,6 +237,7 @@ class BillingService {
 
       return {
         success: false,
+        insufficientFunds: !!error.insufficientFunds,
         transactionId: transaction._id.toString(),
         error: error.message,
         hint,
@@ -329,77 +345,6 @@ class BillingService {
       // Non-critical.
       return false;
     }
-  }
-
-  /**
-   * Gate for message sync. Returns { allowed, status, scope, message }.
-   * Blocks sync when the location is currently suspended for insufficient funds.
-   * Internal-testing companies are always allowed.
-   */
-  async isSyncAllowed(locationId, companyId) {
-    if (companyId && (await this.isInternalTesting(companyId))) {
-      return { allowed: true, status: 'ok' };
-    }
-
-    // Look up the persisted suspension state.
-    let effectiveCompanyId = companyId;
-    let isSuspended = false;
-    let suspendedScope = null;
-    let suspendedMessage = 'Wallet has insufficient funds';
-    try {
-      const inst = await Installation.findOne({ locationId })
-        .select('companyId walletStatus walletScope walletMessage')
-        .lean();
-      effectiveCompanyId = companyId || inst?.companyId;
-      if (inst?.walletStatus === 'insufficient') {
-        isSuspended = true;
-        suspendedScope = inst.walletScope || null;
-        suspendedMessage = inst.walletMessage || suspendedMessage;
-      }
-    } catch (err) {
-      // On lookup failure, fail open (don't block delivery on our own DB error).
-      console.error(`[Billing] isSyncAllowed lookup failed for ${locationId} | ${err.message}`);
-      return { allowed: true, status: 'ok' };
-    }
-
-    // Live (cached) funds check. CRUCIAL: we run this even when already suspended,
-    // so a location auto-recovers once the wallet is topped up — without waiting for
-    // a charge (which can't happen while blocked) or a manual UI "check again".
-    // null = undetermined (our token/API error) → fail open, don't block.
-    const hasFunds = await this._hasFundsCached(effectiveCompanyId, locationId);
-
-    if (hasFunds === true) {
-      // Funds are available. If we were suspended, clear it now and resume.
-      if (isSuspended) {
-        await this._clearWalletSuspension(locationId);
-        console.log(`[Billing] Auto-recovered ${locationId} — wallet funded again, suspension cleared`);
-      }
-      return { allowed: true, status: 'ok' };
-    }
-
-    if (hasFunds === false) {
-      // Genuinely no funds — persist/refresh the suspension and block.
-      await this._suspendWallet(locationId, suspendedScope, suspendedMessage);
-      return {
-        allowed: false,
-        status: 'insufficient',
-        scope: suspendedScope,
-        message: suspendedMessage,
-      };
-    }
-
-    // hasFunds === null: couldn't determine (token/API error). Preserve prior state —
-    // if previously suspended, keep blocking; otherwise allow.
-    if (isSuspended) {
-      return {
-        allowed: false,
-        status: 'insufficient',
-        scope: suspendedScope,
-        message: suspendedMessage,
-      };
-    }
-
-    return { allowed: true, status: 'ok' };
   }
 
   /**

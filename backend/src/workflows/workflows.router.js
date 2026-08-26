@@ -17,41 +17,30 @@ function createWorkflowsRouter(workflowsService, billingService) {
   }
 
   /**
-   * Wallet gate for paid workflow actions. Throws (→ actionError) if the location
-   * is suspended for insufficient funds, so we don't send the message before the
-   * charge fails. No-op if billing is disabled or the location isn't suspended.
+   * Charge-first for workflow actions. Charges the wallet BEFORE the action runs.
+   * If the charge fails (e.g. insufficient funds), throws so the caller's catch
+   * returns a failed step to GHL and the action is NOT performed. Config gaps
+   * (meter not set) and internal-testing don't block.
    */
-  async function assertWalletOk(payload) {
-    if (!billingService) return;
-    const locationId = payload.extras?.locationId;
-    const companyId = payload.extras?.companyId;
-    if (!locationId) return;
-    const gate = await billingService.isSyncAllowed(locationId, companyId);
-    if (!gate.allowed) {
-      const err = new Error(gate.message || 'Wallet has insufficient funds — recharge to resume messaging.');
-      err.walletSuspended = true;
-      throw err;
-    }
-  }
-
-  /**
-   * Fire-and-forget billing charge for workflow actions.
-   * Never blocks the action response.
-   */
-  function chargeAction(actionType, payload) {
+  async function chargeFirst(actionType, payload) {
     if (!billingService) return;
     const locationId = payload.extras?.locationId;
     const companyId = payload.extras?.companyId;
     if (!locationId || !companyId) return;
 
-    billingService
-      .chargeForAction({ locationId, companyId, actionType })
-      .then((r) => {
-        if (r.internalTesting) console.log(`[Billing] ${actionType} — internal company, charge skipped (record created)`);
-        else if (r.success) console.log(`[Billing] ${actionType} charge OK: ${r.chargeId}`);
-        else console.warn(`[Billing] ${actionType} charge failed: ${r.error}`);
-      })
-      .catch((err) => console.error(`[Billing] ${actionType} error: ${err.message}`));
+    const charge = await billingService.chargeForAction({ locationId, companyId, actionType });
+    if (charge.internalTesting) {
+      console.log(`[Billing] ${actionType} — internal company, charge skipped (record created)`);
+      return;
+    }
+    if (billingService.shouldProceedAfterCharge(charge)) {
+      if (charge.success) console.log(`[Billing] ${actionType} charge OK: ${charge.chargeId}`);
+      return;
+    }
+    // Real charge failure — block the action.
+    console.warn(`[Billing] ${actionType} blocked — charge failed: ${charge.error}`);
+    const err = new Error('Wallet has insufficient funds — recharge to resume messaging.');
+    throw err;
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -91,9 +80,8 @@ function createWorkflowsRouter(workflowsService, billingService) {
     const payload = req.body;
     logPayload('send-message', payload);
     try {
-      await assertWalletOk(payload);
+      await chargeFirst('send_message_user', payload);
       const result = await workflowsService.executeSendMessage(payload);
-      chargeAction('send_message_user', payload);
       res.json({ success: true, data: result });
     } catch (error) {
       console.error(`Action send-message failed: ${error.message}`);
@@ -109,9 +97,8 @@ function createWorkflowsRouter(workflowsService, billingService) {
     const payload = req.body;
     logPayload('send-buttons', payload);
     try {
-      await assertWalletOk(payload);
+      await chargeFirst('send_message_user', payload);
       const result = await workflowsService.executeSendButtons(payload);
-      chargeAction('send_message_user', payload);
       res.json({ success: true, data: result });
     } catch (error) {
       console.error(`Action send-buttons failed: ${error.message}`);
@@ -123,9 +110,8 @@ function createWorkflowsRouter(workflowsService, billingService) {
     const payload = req.body;
     logPayload('forward-message', payload);
     try {
-      await assertWalletOk(payload);
+      await chargeFirst('send_message_user', payload);
       const result = await workflowsService.executeForwardMessage(payload);
-      chargeAction('send_message_user', payload);
       res.json({ success: true, data: result });
     } catch (error) {
       console.error(`Action forward-message failed: ${error.message}`);
@@ -165,9 +151,8 @@ function createWorkflowsRouter(workflowsService, billingService) {
     const payload = req.body;
     logPayload('send-phone-message', payload);
     try {
-      await assertWalletOk(payload);
+      await chargeFirst('send_message_user', payload);
       const result = await workflowsService.executeSendPhoneMessage(payload);
-      chargeAction('send_message_user', payload);
       res.json({ success: true, data: result });
     } catch (error) {
       console.error(`Action send-phone-message failed: ${error.message}`);
@@ -179,11 +164,10 @@ function createWorkflowsRouter(workflowsService, billingService) {
     const payload = req.body;
     logPayload('send-to-group', payload);
     try {
-      await assertWalletOk(payload);
-      const result = await workflowsService.executeSendToGroup(payload);
-      // Charge file rate if a file URL is present, otherwise message rate
+      // Charge file rate if a file URL is present, otherwise message rate.
       const hasFile = !!(payload.inputData?.fileUrl || payload.inputData?.file_url);
-      chargeAction(hasFile ? 'send_file_to_group' : 'send_message_group', payload);
+      await chargeFirst(hasFile ? 'send_file_to_group' : 'send_message_group', payload);
+      const result = await workflowsService.executeSendToGroup(payload);
       res.json({ success: true, data: result });
     } catch (error) {
       console.error(`Action send-to-group failed: ${error.message}`);
@@ -195,9 +179,8 @@ function createWorkflowsRouter(workflowsService, billingService) {
     const payload = req.body;
     logPayload('send-reaction', payload);
     try {
-      await assertWalletOk(payload);
+      await chargeFirst('send_reaction', payload);
       const result = await workflowsService.executeSendReaction(payload);
-      chargeAction('send_reaction', payload);
       res.json({ success: true, data: result });
     } catch (error) {
       console.error(`Action send-reaction failed: ${error.message}`);
@@ -209,9 +192,8 @@ function createWorkflowsRouter(workflowsService, billingService) {
     const payload = req.body;
     logPayload('generate-invite-link', payload);
     try {
-      await assertWalletOk(payload);
+      await chargeFirst('generate_invite_link', payload);
       const result = await workflowsService.executeGenerateInviteLink(payload);
-      chargeAction('generate_invite_link', payload);
       res.json({ success: true, data: result });
     } catch (error) {
       console.error(`Action generate-invite-link failed: ${error.message}`);
@@ -235,9 +217,8 @@ function createWorkflowsRouter(workflowsService, billingService) {
     const payload = req.body;
     logPayload('edit-group-permissions', payload);
     try {
-      await assertWalletOk(payload);
+      await chargeFirst('edit_group_permissions', payload);
       const result = await workflowsService.executeEditGroupPermissions(payload);
-      chargeAction('edit_group_permissions', payload);
       res.json({ success: true, data: result });
     } catch (error) {
       console.error(`Action edit-group-permissions failed: ${error.message}`);

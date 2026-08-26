@@ -67,15 +67,20 @@ function createWebhooksRouter(
         return res.json({ ok: false });
       }
 
-      // Step 3.5: Wallet gate — block BEFORE creating a contact, so a suspended
-      // location doesn't accumulate contacts for messages we won't sync.
+      // Step 3.5: Charge FIRST. If the charge fails (e.g. insufficient funds), do NOT
+      // sync — no contact, no message. The transaction is marked failed with a reason
+      // and the wallet flag is set (banner) inside chargeForAction.
       if (billingService) {
-        const gate = await billingService.isSyncAllowed(locationId, installation.companyId);
-        if (!gate.allowed) {
+        const charge = await billingService.chargeForAction({
+          locationId,
+          companyId: installation.companyId,
+          actionType: 'telegram_inbound',
+        });
+        if (!billingService.shouldProceedAfterCharge(charge)) {
           console.warn(
-            `[Billing] Skipping inbound sync for ${locationId} — wallet ${gate.status} (${gate.scope || 'unknown'})`,
+            `[Billing] Inbound not synced for ${locationId} — charge failed: ${charge.error}`,
           );
-          return res.json({ ok: true, skipped: 'insufficient_funds' });
+          return res.json({ ok: true, skipped: 'charge_failed' });
         }
       }
 
@@ -147,20 +152,7 @@ function createWebhooksRouter(
         `Inbound message synced: Telegram chat ${chatId} → GHL message ${result.messageId}`,
       );
 
-      // Step 8.5: Charge for inbound message (fire-and-forget)
-      if (billingService) {
-        billingService
-          .chargeForAction({
-            locationId,
-            companyId: installation.companyId,
-            actionType: 'telegram_inbound',
-          })
-          .then((r) => {
-            if (r.success) console.log(`[Billing] Inbound charge OK: ${r.chargeId}`);
-            else console.warn(`[Billing] Inbound charge failed: ${r.error}`);
-          })
-          .catch((err) => console.error(`[Billing] Inbound charge error: ${err.message}`));
-      }
+      // (Charged already in Step 3.5 — charge-first model.)
 
       // Step 9: Fire workflow triggers (fire-and-forget)
       if (workflowsService) {
@@ -284,19 +276,23 @@ function createWebhooksRouter(
       // Step 2: Determine transport (bot or phone) based on contact source
       const installation = await Installation.findOne({ locationId });
 
-      // Wallet gate — block outbound send if suspended for insufficient funds.
+      // Charge FIRST. If it fails, don't send — mark the GHL message failed with reason.
       if (billingService && installation) {
-        const gate = await billingService.isSyncAllowed(locationId, installation.companyId);
-        if (!gate.allowed) {
+        const charge = await billingService.chargeForAction({
+          locationId,
+          companyId: installation.companyId,
+          actionType: 'telegram_outbound',
+        });
+        if (!billingService.shouldProceedAfterCharge(charge)) {
           console.warn(
-            `[Billing] Skipping outbound send for ${locationId} — wallet ${gate.status} (${gate.scope || 'unknown'})`,
+            `[Billing] Outbound not sent for ${locationId} — charge failed: ${charge.error}`,
           );
           await ghlService.updateMessageStatus(locationId, messageId, 'failed', {
             code: 'insufficient_funds',
             type: 'saas',
-            message: gate.message || 'Wallet has insufficient funds — recharge to resume messaging.',
+            message: 'Wallet has insufficient funds — recharge to resume messaging.',
           });
-          return res.json({ ok: true, skipped: 'insufficient_funds' });
+          return res.json({ ok: true, skipped: 'charge_failed' });
         }
       }
 
@@ -413,21 +409,7 @@ function createWebhooksRouter(
         `Outbound message synced: GHL message ${messageId} → Telegram chat ${telegramChatId}`,
       );
 
-      // Step 6: Charge for outbound message (fire-and-forget) — tied to the SEND,
-      // not to the bookkeeping above, so a delivered message is always billed.
-      if (billingService && installation) {
-        billingService
-          .chargeForAction({
-            locationId,
-            companyId: installation.companyId,
-            actionType: 'telegram_outbound',
-          })
-          .then((r) => {
-            if (r.success) console.log(`[Billing] Outbound charge OK: ${r.chargeId}`);
-            else console.warn(`[Billing] Outbound charge failed: ${r.error}`);
-          })
-          .catch((err) => console.error(`[Billing] Outbound charge error: ${err.message}`));
-      }
+      // (Charged already before send — charge-first model.)
 
       return res.json({ ok: true });
     } catch (error) {

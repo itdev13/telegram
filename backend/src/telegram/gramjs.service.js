@@ -346,13 +346,16 @@ class GramJsService {
         throw new Error(`No installation for location: ${locationId}`);
       }
 
-      // Step 4.5: Wallet gate — block BEFORE creating a contact, so a suspended
-      // location doesn't accumulate contacts for messages we won't sync.
+      // Step 4.5: Charge FIRST. If it fails, don't sync (no contact, no message).
       if (this.billing) {
-        const gate = await this.billing.isSyncAllowed(locationId, installation.companyId);
-        if (!gate.allowed) {
+        const charge = await this.billing.chargeForAction({
+          locationId,
+          companyId: installation.companyId,
+          actionType: 'telegram_inbound',
+        });
+        if (!this.billing.shouldProceedAfterCharge(charge)) {
           console.warn(
-            `[Billing] Skipping phone inbound sync for ${locationId} — wallet ${gate.status} (${gate.scope || 'unknown'})`,
+            `[Billing] Phone inbound not synced for ${locationId} — charge failed: ${charge.error}`,
           );
           await PendingUpdate.updateOne(
             { _id: pendingUpdate._id },
@@ -441,20 +444,7 @@ class GramJsService {
         `Phone inbound synced: chat ${chatIdNum} → GHL message ${result.messageId} (location ${locationId})`,
       );
 
-      // Step 11.5: Charge for inbound message (fire-and-forget) — mirrors the bot path
-      if (this.billing) {
-        this.billing
-          .chargeForAction({
-            locationId,
-            companyId: installation.companyId,
-            actionType: 'telegram_inbound',
-          })
-          .then((r) => {
-            if (r.success) console.log(`[Billing] Phone inbound charge OK: ${r.chargeId}`);
-            else console.warn(`[Billing] Phone inbound charge failed: ${r.error}`);
-          })
-          .catch((err) => console.error(`[Billing] Phone inbound charge error: ${err.message}`));
-      }
+      // (Charged already in Step 4.5 — charge-first model.)
 
       // Step 12: Fire workflow triggers (fire-and-forget)
       if (this.workflows) {
@@ -665,13 +655,16 @@ class GramJsService {
           continue;
         }
 
-        // Wallet gate — same as the live path: don't sync (or create a contact) for a
-        // suspended location. Left as 'skipped' so it isn't retried while suspended.
+        // Charge FIRST — if it fails, don't sync this recovered message.
         if (this.billing) {
-          const gate = await this.billing.isSyncAllowed(update.locationId, installation.companyId);
-          if (!gate.allowed) {
+          const charge = await this.billing.chargeForAction({
+            locationId: update.locationId,
+            companyId: installation.companyId,
+            actionType: 'telegram_inbound',
+          });
+          if (!this.billing.shouldProceedAfterCharge(charge)) {
             console.warn(
-              `[Billing] Skipping recovered inbound for ${update.locationId} — wallet ${gate.status} (${gate.scope || 'unknown'})`,
+              `[Billing] Recovered inbound not synced for ${update.locationId} — charge failed: ${charge.error}`,
             );
             await PendingUpdate.updateOne(
               { _id: update._id },
@@ -694,7 +687,7 @@ class GramJsService {
           'phone',
         );
 
-        const recovered = await this.ghlService.addInboundMessage(update.locationId, {
+        await this.ghlService.addInboundMessage(update.locationId, {
           conversationProviderId: installation.conversationProviderId,
           contactId: ghlContactId,
           message: parsed.text || undefined,
@@ -705,17 +698,6 @@ class GramJsService {
           { _id: update._id },
           { status: 'completed', processedAt: new Date() },
         );
-
-        // Charge for the recovered inbound message (fire-and-forget), same as live path.
-        if (this.billing && recovered) {
-          this.billing
-            .chargeForAction({
-              locationId: update.locationId,
-              companyId: installation.companyId,
-              actionType: 'telegram_inbound',
-            })
-            .catch((err) => console.error(`[Billing] Recovered inbound charge error: ${err.message}`));
-        }
       } catch (error) {
         console.error(`Failed to recover update ${update._id}:`, error.message);
         const current = await PendingUpdate.findById(update._id);
