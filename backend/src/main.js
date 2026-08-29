@@ -67,9 +67,18 @@ async function bootstrap() {
   // Trust proxy (behind nginx/cloudflare)
   app.set('trust proxy', 1);
 
-  // Global middleware
+  // Global middleware. CORS must run BEFORE the body parser, so that even a
+  // malformed-JSON error response still carries CORS headers (otherwise the
+  // browser reports a misleading "CORS error" instead of the real 400).
+  const corsOptions = {
+    origin: true, // reflect the request origin
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-SSO-Payload', 'ngrok-skip-browser-warning'],
+  };
+  app.use(cors(corsOptions));
+  app.options('*', cors(corsOptions)); // answer every preflight explicitly
   app.use(express.json());
-  app.use(cors({ origin: true, credentials: true }));
 
   // Rate limiting for webhook endpoints
   const webhookLimiter = rateLimit({

@@ -54,7 +54,15 @@ async function warm(crypto, inst) {
     return { ok: true, who: '@' + (me.username || me.id) };
   } catch (err) {
     try { await client.destroy(); } catch { /* ignore */ }
-    return { ok: false, err: err.message };
+    // A solo connection that still fails with a dead/duplicated key can't be recovered
+    // programmatically — mark it inactive so the app's "reconnect your Telegram" banner
+    // prompts the owner to log in again. (Only do this when we're the sole connection,
+    // which this script guarantees.)
+    const msg = err.message || '';
+    if (/AUTH_KEY_DUPLICATED|AUTH_KEY_UNREGISTERED|SESSION_REVOKED/i.test(msg)) {
+      await Installation.updateOne({ locationId }, { 'phoneConfig.isActive': false });
+    }
+    return { ok: false, err: msg };
   }
 }
 
