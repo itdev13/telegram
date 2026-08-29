@@ -108,7 +108,7 @@ export default function App() {
             if (!botInfo) setAppState('disconnected');
           }}
           onBotConnected={(bot) => { setBotInfo(bot); setAppState('connected'); }}
-          onPhoneConnected={(phone) => { setPhoneInfo(phone); setAppState('connected'); }}
+          onPhoneConnected={(phone) => { setPhoneInfo(phone); setPhoneExpired(false); setAppState('connected'); }}
         />
       </div>
     );
