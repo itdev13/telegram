@@ -124,12 +124,13 @@ export default function App() {
           <div className="shrink-0 mt-0.5 text-amber-600"><AlertCircle /></div>
           <div className="flex-1">
             <h3 className="text-[15px] font-semibold text-amber-900 mb-1">
-              Your Telegram session expired
+              Action needed: reconnect your Telegram phone
             </h3>
             <p className="text-sm text-amber-700">
-              Your phone connection was logged out on Telegram&apos;s side (a session was
-              terminated, or the account password changed). Reconnect your phone number below to
-              resume syncing messages.
+              Due to a temporary glitch on Telegram&apos;s side, some phone connections were
+              disconnected. Please reconnect your phone number below to resume syncing private
+              messages. We&apos;re working closely with the Telegram team to ensure this
+              doesn&apos;t happen again.
             </p>
           </div>
         </div>
