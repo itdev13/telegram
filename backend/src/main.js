@@ -70,9 +70,15 @@ async function bootstrap() {
   // Global middleware. CORS must run BEFORE the body parser, so that even a
   // malformed-JSON error response still carries CORS headers (otherwise the
   // browser reports a misleading "CORS error" instead of the real 400).
+  //
+  // The app is embedded across hundreds of white-label CRM domains
+  // (app.fourupagency.com, etc.), so we allow ALL origins. Auth is via the
+  // X-SSO-Payload header, not cookies — so credentials are NOT used, which lets
+  // us return the wildcard origin '*' (a reflected origin WITH credentials is
+  // what browsers treat more strictly).
   const corsOptions = {
-    origin: true, // reflect the request origin
-    credentials: true,
+    origin: '*', // allow every domain — white-label embeds
+    credentials: false,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-SSO-Payload', 'ngrok-skip-browser-warning'],
   };
