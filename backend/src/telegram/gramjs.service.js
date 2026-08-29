@@ -605,8 +605,10 @@ class GramJsService {
 
     console.log(`${installations.length} phone connection(s) found — reconnecting with stagger...`);
 
-    // Stagger between connects to avoid Telegram rate limits on datacenter handshakes.
-    const STAGGER_MS = 1500;
+    // Stagger between connects to avoid Telegram rate limits / auth-key conflicts on
+    // datacenter handshakes. With 100s of sessions, keep this generous. Override via
+    // PHONE_RECONNECT_STAGGER_MS without a redeploy.
+    const STAGGER_MS = Number(process.env.PHONE_RECONNECT_STAGGER_MS) || 3000;
     for (const installation of installations) {
       const locationId = installation.locationId;
 
