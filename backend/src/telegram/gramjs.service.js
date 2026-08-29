@@ -615,10 +615,23 @@ class GramJsService {
         this.handleInboundUpdate(locationId, event),
       );
 
-      try {
-        await this.connectionManager.connect(locationId, installation.phoneConfig.sessionString);
-      } catch (err) {
-        console.error(`[Startup] Failed to reconnect phone for ${locationId}: ${err.message}`);
+      // Retry AUTH_KEY_DUPLICATED with backoff — it's transient (session used from
+      // two places) and usually clears within a few seconds once one process holds it.
+      const MAX_DUP_RETRIES = 3;
+      for (let attempt = 0; attempt <= MAX_DUP_RETRIES; attempt++) {
+        try {
+          await this.connectionManager.connect(locationId, installation.phoneConfig.sessionString);
+          break; // connected
+        } catch (err) {
+          if (err.authKeyDuplicated && attempt < MAX_DUP_RETRIES) {
+            const wait = 3000 * (attempt + 1); // 3s, 6s, 9s
+            console.warn(`[Startup] ${locationId} duplicated — backing off ${wait}ms (attempt ${attempt + 1}/${MAX_DUP_RETRIES})`);
+            await new Promise((r) => setTimeout(r, wait));
+            continue;
+          }
+          console.error(`[Startup] Failed to reconnect phone for ${locationId}: ${err.message}`);
+          break;
+        }
       }
 
       await new Promise((r) => setTimeout(r, STAGGER_MS));

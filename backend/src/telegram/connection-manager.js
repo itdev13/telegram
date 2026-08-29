@@ -64,12 +64,21 @@ class ConnectionManager {
         // ignore cleanup errors
       }
 
-      if (
-        error.message?.includes('AUTH_KEY_UNREGISTERED') ||
-        error.message?.includes('SESSION_REVOKED')
-      ) {
+      const msg = error.message || '';
+
+      if (msg.includes('AUTH_KEY_UNREGISTERED') || msg.includes('SESSION_REVOKED')) {
+        // Permanently revoked (user logged out / changed password). Needs re-login.
         console.error(`Session revoked for location ${locationId}`);
         await Installation.updateOne({ locationId }, { 'phoneConfig.isActive': false });
+      } else if (msg.includes('AUTH_KEY_DUPLICATED')) {
+        // Transient: the same session connected from two places at once (e.g. a second
+        // server instance). NOT terminal — do NOT deactivate. The session recovers once
+        // only one process holds it; the caller backs off and retries.
+        console.warn(
+          `[Phone] AUTH_KEY_DUPLICATED for ${locationId} — session used from two places. ` +
+          `Ensure only ONE server runs; will retry after backoff.`,
+        );
+        error.authKeyDuplicated = true;
       }
 
       throw error;
