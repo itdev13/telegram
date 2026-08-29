@@ -78,6 +78,21 @@ export default function App() {
       <div className="max-w-[720px] mx-auto px-6 py-8 min-h-screen">
         <Header botConnected={!!botInfo} phoneConnected={!!phoneInfo} />
         <WalletBanner user={user} ssoPayload={ssoPayload} />
+        {phoneExpired && (
+          <div className="mb-6 flex gap-3 p-5 bg-amber-50 border border-amber-200 rounded-xl">
+            <div className="shrink-0 mt-0.5 text-amber-600"><AlertCircle /></div>
+            <div className="flex-1">
+              <h3 className="text-[15px] font-semibold text-amber-900 mb-1">
+                Your Telegram phone session expired
+              </h3>
+              <p className="text-sm text-amber-700">
+                Your phone connection was logged out on Telegram&apos;s side. Reconnect your phone
+                number to resume syncing private messages. Add it again under &ldquo;Add another
+                connection&rdquo; below.
+              </p>
+            </div>
+          </div>
+        )}
         <ConnectionDashboard
           botInfo={botInfo}
           phoneInfo={phoneInfo}
