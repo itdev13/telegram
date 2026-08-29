@@ -78,7 +78,7 @@ export default function App() {
       <div className="max-w-[720px] mx-auto px-6 py-8 min-h-screen">
         <Header botConnected={!!botInfo} phoneConnected={!!phoneInfo} />
         <WalletBanner user={user} ssoPayload={ssoPayload} />
-        {phoneExpired && (
+        {phoneExpired && !phoneInfo && (
           <div className="mb-6 flex gap-3 p-5 bg-amber-50 border border-amber-200 rounded-xl">
             <div className="shrink-0 mt-0.5 text-amber-600"><AlertCircle /></div>
             <div className="flex-1">
