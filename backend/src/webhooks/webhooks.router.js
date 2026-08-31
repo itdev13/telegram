@@ -7,6 +7,7 @@ const Referral = require('../schemas/referral.schema');
 const PhoneAuthSession = require('../schemas/phone-auth-session.schema');
 const ContactMapping = require('../schemas/contact-mapping.schema');
 const { formatError } = require('../utils/format-error');
+const { ghlSignatureGuard, GHL_WEBHOOK_VERIFY_MODE } = require('./ghl-signature');
 
 function createWebhooksRouter(
   settingsService,
@@ -18,6 +19,8 @@ function createWebhooksRouter(
   billingService,
 ) {
   const router = Router();
+
+  console.log(`[Webhook] GHL signature verification: ${GHL_WEBHOOK_VERIFY_MODE.toUpperCase()}`);
 
   // ═══════════════════════════════════════════════════════════
   // INBOUND: Telegram → GHL (Bot API webhooks only)
@@ -245,7 +248,7 @@ function createWebhooksRouter(
   // OUTBOUND: GHL → Telegram
   // ═══════════════════════════════════════════════════════════
 
-  router.post('/ghl-outbound', async (req, res) => {
+  router.post('/ghl-outbound', ghlSignatureGuard, async (req, res) => {
     const { locationId, contactId, messageId, message, attachments, replyToAltId } = req.body;
 
     console.log(`Outbound GHL message ${messageId} for location ${locationId}`);
@@ -463,7 +466,7 @@ function createWebhooksRouter(
   // APP LIFECYCLE: Install / Uninstall
   // ═══════════════════════════════════════════════════════════
 
-  router.post('/ghl-app-lifecycle', async (req, res) => {
+  router.post('/ghl-app-lifecycle', ghlSignatureGuard, async (req, res) => {
     const { type } = req.body;
 
     switch (type) {
