@@ -3,6 +3,12 @@ const { StringSession } = require('telegram/sessions');
 const { NewMessage } = require('telegram/events');
 const Installation = require('../schemas/installation.schema');
 
+// GRAMJS_LOG_LEVEL quiets GramJS's chatty update-loop reconnect logging (TIMEOUT /
+// Not connected / Started reconnecting) — those are NORMAL churn (Telegram drops idle
+// update connections; GramJS auto-reconnects), not failures. Default 'error'. Applied
+// per-client via setLogLevel(), which is stable across GramJS versions.
+const GRAMJS_LOG_LEVEL = process.env.GRAMJS_LOG_LEVEL || 'error';
+
 const GRAMJS_CONFIG = {
   connectionRetries: 5,
   requestRetries: 3,
@@ -42,6 +48,11 @@ class ConnectionManager {
     const sessionString = this.crypto.decrypt(encryptedSessionString);
     const session = new StringSession(sessionString);
     const client = new TelegramClient(session, this.apiId, this.apiHash, GRAMJS_CONFIG);
+
+    // Quiet the noisy reconnect churn. Wrapped so a version/API mismatch can't crash connect.
+    try {
+      if (typeof client.setLogLevel === 'function') client.setLogLevel(GRAMJS_LOG_LEVEL);
+    } catch { /* logger API varies by version — best-effort */ }
 
     try {
       await client.connect();

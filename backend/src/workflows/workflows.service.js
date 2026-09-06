@@ -156,18 +156,27 @@ class WorkflowsService {
     let { buttons } = this._getData(payload);
 
     if (!message) throw new Error('Message text is required');
-    if (!buttons) throw new Error('Buttons array is required');
+    if (!buttons) throw new Error('Buttons field is required');
 
-    // GHL may send the buttons as a JSON string — parse it
+    // GHL sends the buttons field as a string. It must be a JSON array like:
+    //   [{"text":"Visit","url":"https://example.com"}]
+    // or with callback buttons: [{"text":"Yes","callbackData":"yes"}].
     if (typeof buttons === 'string') {
+      const raw = buttons.trim();
       try {
-        buttons = JSON.parse(buttons.trim());
+        buttons = JSON.parse(raw);
       } catch {
-        throw new Error(`buttons field is not valid JSON: ${buttons}`);
+        const preview = raw.length > 60 ? raw.slice(0, 60) + '…' : raw;
+        throw new Error(
+          `The Buttons field must be a JSON array, e.g. [{"text":"Visit","url":"https://example.com"}]. ` +
+          `Got: "${preview}"`,
+        );
       }
     }
 
-    if (!Array.isArray(buttons)) throw new Error('Buttons must be an array');
+    if (!Array.isArray(buttons)) {
+      throw new Error('The Buttons field must be a JSON array of button objects, e.g. [{"text":"Visit","url":"https://example.com"}].');
+    }
 
     const { chatId, botToken } = await this._resolve(locationId, contactId);
     if (!botToken) throw new Error('Send Buttons requires a bot connection.');
