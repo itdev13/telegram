@@ -175,8 +175,23 @@ class WorkflowsService {
       throw new Error('The Buttons field must be a JSON array of button objects, e.g. [{"text":"Visit","url":"https://example.com"}].');
     }
 
-    const { chatId, botToken } = await this._resolve(locationId, contactId);
-    if (!botToken) throw new Error('Send Buttons requires a bot connection.');
+    const { chatId, transport, botToken } = await this._resolve(locationId, contactId);
+
+    // Inline keyboards are a Bot API feature. If this contact reached us via the
+    // PHONE account (the bot has no chat with them), we can't send inline buttons —
+    // so send the message with the button URLs appended as plain links instead.
+    if (transport === 'phone') {
+      const links = buttons
+        .flat()
+        .filter((btn) => btn && btn.url)
+        .map((btn) => `${btn.text || 'Link'}: ${btn.url}`);
+      const text = links.length ? `${message}\n\n${links.join('\n')}` : message;
+      const messageId = await this.connectionManager.sendMessage(locationId, chatId, text);
+      console.log(`Workflow action [phone]: sent buttons-as-links to chat ${chatId}, messageId=${messageId}`);
+      return { messageId, status: 'sent', telegramChatId: chatId };
+    }
+
+    if (!botToken) throw new Error('Send Buttons requires a bot or phone connection.');
 
     const inlineKeyboard = buttons.map((row) => {
       const rowButtons = Array.isArray(row) ? row : [row];
@@ -187,7 +202,7 @@ class WorkflowsService {
     });
 
     const messageId = await this.telegram.sendMessageWithButtons(botToken, chatId, message, inlineKeyboard);
-    console.log(`Workflow action: sent buttons to chat ${chatId}, messageId=${messageId}`);
+    console.log(`Workflow action [bot]: sent buttons to chat ${chatId}, messageId=${messageId}`);
     return { messageId, status: 'sent', telegramChatId: chatId };
   }
 
