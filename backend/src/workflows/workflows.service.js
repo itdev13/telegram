@@ -158,19 +158,16 @@ class WorkflowsService {
     if (!message) throw new Error('Message text is required');
     if (!buttons) throw new Error('Buttons field is required');
 
-    // GHL sends the buttons field as a string. It must be a JSON array like:
+    // GHL sends the buttons field as a string. If it's a JSON array, use it as-is:
     //   [{"text":"Visit","url":"https://example.com"}]
-    // or with callback buttons: [{"text":"Yes","callbackData":"yes"}].
+    // Otherwise treat the raw string as a URL and build a single "Click" button.
     if (typeof buttons === 'string') {
       const raw = buttons.trim();
       try {
         buttons = JSON.parse(raw);
       } catch {
-        const preview = raw.length > 60 ? raw.slice(0, 60) + '…' : raw;
-        throw new Error(
-          `The Buttons field must be a JSON array, e.g. [{"text":"Visit","url":"https://example.com"}]. ` +
-          `Got: "${preview}"`,
-        );
+        buttons = [{ text: 'Click', url: raw }];
+        console.log(`[Workflows] Buttons field was a plain string — auto-built a single "Click" button: ${raw}`);
       }
     }
 
