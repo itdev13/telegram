@@ -152,11 +152,15 @@ class GhlService {
 
   // Add an OUTBOUND message to a GHL conversation — used to reflect a manual reply
   // an agent sent from the native Telegram app, so the CRM conversation shows it.
+  // Custom Conversation Provider messages are added via the inbound endpoint with the
+  // conversationProviderId; `direction: 'outbound'` marks it as sent by the business
+  // (agent) rather than received from the contact. This is the shape that works for
+  // custom providers — the /messages/outbound endpoint rejects type 'Custom'.
   async addOutboundMessage(locationId, payload) {
     const res = await this._apiRequest(locationId, (token) =>
       axios.post(
-        `${this.apiBase}/conversations/messages/outbound`,
-        { type: 'Custom', ...payload },
+        `${this.apiBase}/conversations/messages/inbound`,
+        { type: 'Custom', direction: 'outbound', ...payload },
         {
           headers: {
             Authorization: `Bearer ${token}`,
