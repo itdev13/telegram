@@ -581,6 +581,7 @@ class GramJsService {
       const mappingContactId = ghlContactId || null;
 
       // Reflect the agent's reply in the GHL conversation (best-effort).
+      let syncedToGhl = false;
       if (mappingContactId && messageText) {
         try {
           await this.ghlService.addOutboundMessage(locationId, {
@@ -589,6 +590,7 @@ class GramJsService {
             message: messageText,
             altId: String(chatIdNum),
           });
+          syncedToGhl = true;
         } catch (err) {
           console.warn(`[AgentReply] Failed to sync manual reply to GHL for ${locationId}: ${err.message}`);
         }
@@ -605,6 +607,22 @@ class GramJsService {
       });
 
       console.log(`[AgentReply] Manual agent reply synced for ${locationId} → chat ${chatIdNum}`);
+
+      // Charge as an outbound message — only when it actually landed in GHL, so we
+      // never bill for a manual reply we couldn't mirror. Fire-and-forget.
+      if (this.billing && syncedToGhl) {
+        this.billing
+          .chargeForAction({
+            locationId,
+            companyId: installation.companyId,
+            actionType: 'telegram_outbound',
+          })
+          .then((r) => {
+            if (r.success) console.log(`[Billing] Agent reply charge OK: ${r.chargeId}`);
+            else console.warn(`[Billing] Agent reply charge failed: ${r.error}`);
+          })
+          .catch((err) => console.error(`[Billing] Agent reply charge error: ${err.message}`));
+      }
 
       // Fire the trigger so workflows can react (e.g. pause the Conversation AI bot).
       if (this.workflows && mappingContactId) {
