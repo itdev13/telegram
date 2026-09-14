@@ -273,6 +273,10 @@ class GramJsService {
     this.connectionManager.onNewMessage(locationId, (event) =>
       this.handleInboundUpdate(locationId, event),
     );
+    // Register handler for manual agent replies sent from the native Telegram app
+    this.connectionManager.onOutgoingMessage(locationId, (event) =>
+      this.handleOutgoingUpdate(locationId, event),
+    );
 
     console.log(`Phone connected for location ${locationId}: @${me.username || me.id}`);
 
@@ -537,6 +541,88 @@ class GramJsService {
     }
   }
 
+  // ── Manual Agent Reply Processing (outgoing from native Telegram app) ──
+
+  /**
+   * Handle an OUTGOING message on the connected phone account. This fires for BOTH:
+   *   (a) messages WE sent programmatically (workflow actions / CRM outbound), and
+   *   (b) messages a human agent typed manually in the native Telegram app.
+   * We only care about (b). We distinguish them: our own sends are already recorded
+   * in MessageLog as OUTBOUND with their telegramMessageId, so if this message id is
+   * already logged, it's ours — skip. Otherwise it's a manual agent reply → sync it
+   * to the GHL conversation and fire the `telegram_agent_reply` trigger (so a workflow
+   * can, e.g., set the Conversation AI bot to Inactive).
+   */
+  async handleOutgoingUpdate(locationId, event) {
+    try {
+      const message = event.message;
+      if (!message) return;
+
+      const chatId = message.chatId || message.peerId?.userId;
+      if (!chatId) return;
+      const chatIdNum = typeof chatId === 'bigint' ? Number(chatId) : chatId;
+
+      // Skip if this outgoing message id is already logged — either it's one WE sent
+      // programmatically, or a re-delivery of a manual reply we already handled.
+      const already = await MessageLog.findOne({
+        locationId,
+        telegramMessageId: message.id,
+        direction: MessageDirection.OUTBOUND,
+      });
+      if (already) return;
+
+      const messageText = message.text || message.message || '';
+      const installation = await Installation.findOne({ locationId });
+      if (!installation) return;
+
+      // Only sync for contacts we already know (they must have an existing mapping —
+      // a manual reply is always to an existing conversation).
+      const ghlContactId = await this.contactMapping.getGhlContactId?.(locationId, chatIdNum);
+      const mappingContactId = ghlContactId || null;
+
+      // Reflect the agent's reply in the GHL conversation (best-effort).
+      if (mappingContactId && messageText) {
+        try {
+          await this.ghlService.addOutboundMessage(locationId, {
+            conversationProviderId: installation.conversationProviderId,
+            contactId: mappingContactId,
+            message: messageText,
+            altId: String(chatIdNum),
+          });
+        } catch (err) {
+          console.warn(`[AgentReply] Failed to sync manual reply to GHL for ${locationId}: ${err.message}`);
+        }
+      }
+
+      // Log it so we don't double-process, and for reporting.
+      await MessageLog.create({
+        locationId,
+        direction: MessageDirection.OUTBOUND,
+        telegramChatId: chatIdNum,
+        telegramMessageId: message.id,
+        status: MessageStatus.DELIVERED,
+        source: 'manual',
+      });
+
+      console.log(`[AgentReply] Manual agent reply synced for ${locationId} → chat ${chatIdNum}`);
+
+      // Fire the trigger so workflows can react (e.g. pause the Conversation AI bot).
+      if (this.workflows && mappingContactId) {
+        this.workflows
+          .fireTrigger('telegram_agent_reply', locationId, {
+            contactId: mappingContactId,
+            telegramChatId: chatIdNum,
+            messageText,
+            telegramMessageId: message.id,
+            timestamp: new Date().toISOString(),
+          })
+          .catch((err) => console.error(`[Workflows] agent_reply trigger: ${err.message}`));
+      }
+    } catch (error) {
+      console.error(`[AgentReply] handleOutgoingUpdate error for ${locationId}: ${error.message}`);
+    }
+  }
+
   // ── Media Temp Storage ───────────────────────────────
 
   async _storeMediaTemp(buffer, media) {
@@ -615,6 +701,10 @@ class GramJsService {
       // Register the inbound handler BEFORE connect() so _registerEventHandler finds it.
       this.connectionManager.onNewMessage(locationId, (event) =>
         this.handleInboundUpdate(locationId, event),
+      );
+      // Manual agent replies from the native Telegram app.
+      this.connectionManager.onOutgoingMessage(locationId, (event) =>
+        this.handleOutgoingUpdate(locationId, event),
       );
 
       // No retry loop. On any hard session failure (duplicated / revoked), the

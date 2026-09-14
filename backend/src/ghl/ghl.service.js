@@ -150,6 +150,31 @@ class GhlService {
     };
   }
 
+  // Add an OUTBOUND message to a GHL conversation — used to reflect a manual reply
+  // an agent sent from the native Telegram app, so the CRM conversation shows it.
+  async addOutboundMessage(locationId, payload) {
+    const res = await this._apiRequest(locationId, (token) =>
+      axios.post(
+        `${this.apiBase}/conversations/messages/outbound`,
+        { type: 'Custom', ...payload },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Version: this.apiVersion,
+            'Content-Type': 'application/json',
+          },
+        },
+      ),
+    );
+    console.log(
+      `Outbound message added: conversationId=${res.data.conversationId}, messageId=${res.data.messageId}`,
+    );
+    return {
+      conversationId: res.data.conversationId,
+      messageId: res.data.messageId,
+    };
+  }
+
   // ── Message Status Updates ─────────────────────────────────
 
   async updateMessageStatus(locationId, messageId, status, error) {

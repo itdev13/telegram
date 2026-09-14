@@ -300,24 +300,44 @@ class ConnectionManager {
     }
   }
 
+  // Register a handler for OUTGOING messages — i.e. messages a human agent sends
+  // manually from the native Telegram app using this connected account. Lets us sync
+  // agent replies back to GHL and fire a trigger (e.g. to pause the AI bot).
+  onOutgoingMessage(locationId, callback) {
+    this.outgoingHandlers = this.outgoingHandlers || new Map();
+    this.outgoingHandlers.set(locationId, callback);
+    if (this.clients.has(locationId)) {
+      this._registerEventHandler(locationId);
+    }
+  }
+
   _registerEventHandler(locationId) {
     const entry = this.clients.get(locationId);
     const handler = this.messageHandlers.get(locationId);
-    if (!entry || !handler) return;
 
-    entry.client.addEventHandler(async (event) => {
-      try {
-        // Only handle private DMs (not groups/channels)
-        if (!event.isPrivate) return;
+    if (handler) {
+      entry && entry.client.addEventHandler(async (event) => {
+        try {
+          if (!event.isPrivate) return; // private DMs only
+          await handler(event);
+        } catch (error) {
+          console.error(`Error handling inbound message for location ${locationId}:`, error.message);
+        }
+      }, new NewMessage({ incoming: true }));
+    }
 
-        await handler(event);
-      } catch (error) {
-        console.error(
-          `Error handling inbound message for location ${locationId}:`,
-          error.message,
-        );
-      }
-    }, new NewMessage({ incoming: true }));
+    // Outgoing = manual agent replies from the native app on this account.
+    const outHandler = this.outgoingHandlers && this.outgoingHandlers.get(locationId);
+    if (outHandler && entry) {
+      entry.client.addEventHandler(async (event) => {
+        try {
+          if (!event.isPrivate) return; // private DMs only
+          await outHandler(event);
+        } catch (error) {
+          console.error(`Error handling outgoing message for location ${locationId}:`, error.message);
+        }
+      }, new NewMessage({ outgoing: true, incoming: false }));
+    }
   }
 
   // ── Startup: Staggered Reconnection ──────────────────

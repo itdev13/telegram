@@ -78,6 +78,12 @@ class ContactMappingService {
   async getContactMapping(locationId, ghlContactId) {
     return ContactMapping.findOne({ locationId, ghlContactId });
   }
+
+  // Look up the GHL contact for a Telegram chat id (reverse of getTelegramChatId).
+  async getGhlContactId(locationId, telegramChatId) {
+    const mapping = await ContactMapping.findOne({ locationId, telegramChatId });
+    return mapping?.ghlContactId || null;
+  }
 }
 
 module.exports = ContactMappingService;

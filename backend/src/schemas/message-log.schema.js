@@ -20,6 +20,9 @@ const MessageLogSchema = new mongoose.Schema(
     telegramMessageId: { type: Number },
     status: { type: String, required: true, enum: Object.values(MessageStatus) },
     errorMessage: { type: String },
+    // 'manual' marks an outbound message a human agent typed in the native Telegram app
+    // (vs. our own programmatic sends). Used to dedup and for reporting.
+    source: { type: String },
   },
   { collection: 'message_logs', timestamps: { createdAt: true, updatedAt: false } },
 );
