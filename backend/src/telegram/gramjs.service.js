@@ -472,7 +472,9 @@ class GramJsService {
         const mediaType = detectMediaType(message.media);
 
         const triggerPayload = {
-          contactId: ghlContactId,
+          // Use activeContactId — if the contact was deleted in GHL and recreated
+          // above, this is the live one; the old ghlContactId would be a dead contact.
+          contactId: activeContactId,
           telegramChatId: chatIdNum,
           // Sender's actual Telegram user ID — correct for group messages (where
           // chatId is the group's id), and equals chatId for 1:1 DMs.

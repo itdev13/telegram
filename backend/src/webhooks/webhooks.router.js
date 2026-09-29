@@ -165,7 +165,11 @@ function createWebhooksRouter(
       if (workflowsService) {
         const messageType = message.text ? 'text' : message.photo ? 'photo' : message.document ? 'document' : 'other';
         const triggerPayload = {
-          contactId: ghlContactId,
+          // Use activeContactId, NOT the original ghlContactId — if the contact was
+          // deleted in GHL and recreated above, activeContactId is the live one. Using
+          // the old (deleted) id would make the workflow run on a dead contact and its
+          // actions fail on the first message after a delete.
+          contactId: activeContactId,
           telegramChatId: chatId,
           // The sender's actual Telegram user ID. For a 1:1 DM this equals chatId, but
           // for a GROUP message chatId is the group's id — so this is the correct value
