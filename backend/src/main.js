@@ -47,7 +47,7 @@ async function bootstrap() {
   const billingService = new BillingService(authService);
   const referralService = new ReferralService();
   const connectionManager = new ConnectionManager(cryptoService);
-  const workflowsService = new WorkflowsService(contactMappingService, settingsService, telegramService, authService, connectionManager);
+  const workflowsService = new WorkflowsService(contactMappingService, settingsService, telegramService, authService, connectionManager, ghlService);
   const gramJsService = new GramJsService(
     connectionManager,
     cryptoService,

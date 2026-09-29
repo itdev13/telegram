@@ -2,12 +2,36 @@ const axios = require('axios');
 const WorkflowSubscription = require('../schemas/workflow-subscription.schema');
 
 class WorkflowsService {
-  constructor(contactMappingService, settingsService, telegramService, authService, connectionManager) {
+  constructor(contactMappingService, settingsService, telegramService, authService, connectionManager, ghlService) {
     this.contactMapping = contactMappingService;
     this.settings = settingsService;
     this.telegram = telegramService;
     this.auth = authService;
     this.connectionManager = connectionManager;
+    this.ghl = ghlService;
+  }
+
+  /**
+   * Reflect an outbound workflow message in the GHL conversation (best-effort).
+   * A workflow "Send Message" reaches the customer on Telegram but wouldn't appear
+   * in the CRM thread unless we push it here. Never throws — a sync failure must not
+   * fail the action (the message already sent).
+   */
+  async _syncOutboundToGhl(locationId, contactId, chatId, text) {
+    if (!this.ghl || !contactId || !text) return;
+    try {
+      const Installation = require('../schemas/installation.schema');
+      const inst = await Installation.findOne({ locationId }).select('conversationProviderId').lean();
+      if (!inst?.conversationProviderId) return;
+      await this.ghl.addOutboundMessage(locationId, {
+        conversationProviderId: inst.conversationProviderId,
+        contactId,
+        message: text,
+        altId: String(chatId),
+      });
+    } catch (err) {
+      console.warn(`[Workflows] GHL conversation sync failed (message still sent) for ${locationId}: ${err.message}`);
+    }
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -147,6 +171,10 @@ class WorkflowsService {
     }
 
     console.log(`Workflow action [${transport}]: sent to chat ${chatId}, messageId=${messageId}`);
+
+    // Mirror the outbound into the GHL conversation so the CRM thread is complete.
+    if (message) await this._syncOutboundToGhl(locationId, contactId, chatId, message);
+
     return { messageId, status: 'sent', telegramChatId: chatId };
   }
 
