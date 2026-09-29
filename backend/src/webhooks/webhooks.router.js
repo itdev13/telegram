@@ -466,12 +466,18 @@ function createWebhooksRouter(
         errorMessage: error.message || 'Unknown error',
       });
 
-      // Fire message_failed trigger
+      // Fire message_failed trigger. Include the chat/user ID so this trigger is
+      // consistent with the others and usable for follow-up actions. For a 1:1 DM the
+      // chatId is the contact's Telegram user ID (telegramChatId may be null if the
+      // contact was never mapped — that's itself a common failure cause).
       if (workflowsService) {
+        const failedChatId = telegramChatId != null ? telegramChatId : undefined;
         workflowsService.fireTrigger('telegram_message_failed', locationId, {
           contactId,
           locationId,
           messageId,
+          telegramChatId: failedChatId,
+          telegramUserId: failedChatId, // for a DM, chatId === userId
           errorMessage: error.message || 'Unknown error',
           messageText: message || '',
           timestamp: new Date().toISOString(),

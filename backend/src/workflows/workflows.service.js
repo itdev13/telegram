@@ -392,13 +392,26 @@ class WorkflowsService {
    * later (e.g. via an invite link). It does NOT permanently ban them.
    */
   async executeRemoveFromGroup(payload) {
-    const { locationId } = payload.extras;
+    const { locationId, contactId } = payload.extras;
     const data = this._getData(payload);
     const groupId = data.groupId || data.group_id;
-    const userId = data.userId || data.user_id || data.telegramUserId;
+    let userId = data.userId || data.user_id || data.telegramUserId;
 
     if (!groupId) throw new Error('groupId is required — the group ID (e.g. -1001234567890) or @username.');
-    if (!userId) throw new Error('userId is required — the Telegram user ID to remove.');
+
+    // If no explicit userId is given, remove the WORKFLOW'S CONTACT — resolve their
+    // Telegram ID from the stored mapping, exactly like Send Message does. This covers
+    // the common "this contact cancelled → remove them" case with no manual input.
+    // An explicit userId still wins (for removing an arbitrary group member).
+    if (!userId && contactId) {
+      const mapping = await this.contactMapping.getContactMapping(locationId, contactId);
+      if (mapping?.telegramChatId) {
+        userId = mapping.telegramChatId; // 1:1 chatId === the user's Telegram ID
+      }
+    }
+    if (!userId) {
+      throw new Error('Could not determine who to remove — the contact has no Telegram mapping. Provide a User ID, or use a contact who has messaged on Telegram.');
+    }
 
     const chat = this._normalizeChatId(groupId);
     const member = this._normalizeChatId(userId);
@@ -505,8 +518,29 @@ class WorkflowsService {
 
   async executeEditGroupPermissions(payload) {
     const { locationId } = payload.extras;
-    const { groupId, permissions } = this._getData(payload);
-    if (!groupId || !permissions) throw new Error('groupId and permissions are required');
+    const data = this._getData(payload);
+    const { groupId } = data;
+    if (!groupId) throw new Error('groupId is required');
+
+    // Permissions can arrive two ways:
+    //  1. a nested `permissions` object (JSON field), or
+    //  2. flat toggle fields the dashboard sends (sendMessages, sendMedia, …).
+    // Support both. Toggles come as booleans or "true"/"false" strings.
+    const asBool = (v) => v === true || v === 'true';
+    const toggleKeys = [
+      'sendMessages', 'sendMedia', 'sendStickers', 'sendGifs', 'sendInline',
+      'embedLinks', 'sendPolls', 'changeInfo', 'inviteUsers', 'pinMessages',
+    ];
+    let permissions = data.permissions;
+    if (!permissions) {
+      permissions = {};
+      for (const k of toggleKeys) {
+        if (data[k] !== undefined) permissions[k] = asBool(data[k]);
+      }
+    }
+    if (Object.keys(permissions).length === 0) {
+      throw new Error('At least one permission toggle is required.');
+    }
 
     const chat = this._normalizeChatId(groupId);
     const { transport, botToken } = await this._resolveTransport(locationId);

@@ -637,6 +637,7 @@ class GramJsService {
           .fireTrigger('telegram_agent_reply', locationId, {
             contactId: mappingContactId,
             telegramChatId: chatIdNum,
+            telegramUserId: chatIdNum, // agent replied to a 1:1 contact — chatId is their user ID
             messageText,
             telegramMessageId: message.id,
             timestamp: new Date().toISOString(),
