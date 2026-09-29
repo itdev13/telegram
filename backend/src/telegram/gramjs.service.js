@@ -305,6 +305,7 @@ class GramJsService {
     // Step 1: Get sender info early (needed for write-ahead log)
     const sender = await message.getSender();
     const senderInfo = {
+      id: sender?.id != null ? Number(sender.id) : undefined,
       first_name: sender?.firstName || 'Unknown',
       last_name: sender?.lastName || '',
       username: sender?.username || '',
@@ -473,6 +474,9 @@ class GramJsService {
         const triggerPayload = {
           contactId: ghlContactId,
           telegramChatId: chatIdNum,
+          // Sender's actual Telegram user ID — correct for group messages (where
+          // chatId is the group's id), and equals chatId for 1:1 DMs.
+          telegramUserId: telegramUser.id,
           telegramUsername: telegramUser.username || '',
           telegramFirstName: telegramUser.first_name,
           messageText: messageText,

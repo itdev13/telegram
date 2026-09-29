@@ -88,13 +88,24 @@ class WorkflowsService {
 
   async fireTrigger(triggerKey, locationId, eventData) {
     try {
+      // TESTING: log the exact payload we send to GHL for this trigger, so you can see
+      // what data Telegram gave us and what GHL receives. Toggle with WORKFLOW_DEBUG_PAYLOAD.
+      if (process.env.WORKFLOW_DEBUG_PAYLOAD !== 'false') {
+        console.log(
+          `[Workflows][payload] trigger=${triggerKey} location=${locationId} → GHL payload=${JSON.stringify(eventData)}`,
+        );
+      }
+
       const subscriptions = await WorkflowSubscription.find({
         locationId,
         triggerKey,
         status: 'active',
       });
 
-      if (subscriptions.length === 0) return;
+      if (subscriptions.length === 0) {
+        console.log(`[Workflows] ${triggerKey} fired but no active subscription for location ${locationId} — nothing sent`);
+        return;
+      }
 
       let accessToken = null;
       try {

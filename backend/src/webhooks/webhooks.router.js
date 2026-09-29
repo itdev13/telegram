@@ -167,6 +167,10 @@ function createWebhooksRouter(
         const triggerPayload = {
           contactId: ghlContactId,
           telegramChatId: chatId,
+          // The sender's actual Telegram user ID. For a 1:1 DM this equals chatId, but
+          // for a GROUP message chatId is the group's id — so this is the correct value
+          // to use when removing/acting on the person (e.g. Remove from Group action).
+          telegramUserId: telegramUser?.id,
           telegramUsername: telegramUser.username || '',
           telegramFirstName: telegramUser.first_name,
           messageText: messageText,
