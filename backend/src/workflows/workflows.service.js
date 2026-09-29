@@ -421,6 +421,16 @@ class WorkflowsService {
       throw new Error('Could not determine who to remove — the contact has no Telegram mapping. Provide a User ID, or use a contact who has messaged on Telegram.');
     }
 
+    // Guard: a Telegram USER id is always positive. A negative value (e.g. -100…) is a
+    // GROUP/channel id — a common mistake (mapping a group's chatId into User ID). Reject
+    // it with a clear message instead of Telegram's cryptic CHANNEL_ADD_INVALID.
+    if (/^-/.test(String(userId).trim())) {
+      throw new Error(
+        `User ID "${userId}" looks like a group ID (negative), not a member's user ID. ` +
+        `Leave User ID empty to remove the workflow's contact, or map the member's Telegram user ID (a positive number, e.g. 1582182656).`,
+      );
+    }
+
     console.log(
       `[Action:remove-from-group][resolved] group=${groupId} userId=${userId} (from ${userIdSource})`,
     );
