@@ -13,6 +13,16 @@ class ContactMappingService {
     });
 
     if (existing) {
+      // Self-heal: older mappings were created before telegramUserId existed. If it's
+      // missing and this message carries a real sender id, backfill it now — so no
+      // separate migration is needed and it fills in as contacts message.
+      if (existing.telegramUserId == null && telegramUser?.id != null) {
+        const uid = Number(telegramUser.id);
+        if (!Number.isNaN(uid)) {
+          await ContactMapping.updateOne({ _id: existing._id }, { telegramUserId: uid });
+          console.log(`Backfilled telegramUserId=${uid} for chat ${chatId} (${locationId})`);
+        }
+      }
       return { ghlContactId: existing.ghlContactId, isNew: false };
     }
 
