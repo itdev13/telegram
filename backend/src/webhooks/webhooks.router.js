@@ -51,14 +51,18 @@ function createWebhooksRouter(
     console.log(`Inbound Telegram message from chat ${chatId} for location ${locationId}`);
 
     try {
-      // Dedup: skip if this Telegram message_id was already processed (phone path may have handled it)
+      // Dedup: skip only if THIS exact message was already processed. Telegram
+      // message_id is unique per-chat, NOT globally — so we must key on chatId too,
+      // otherwise message #5 in one chat collides with message #5 in another and
+      // real messages get wrongly dropped.
       const alreadyProcessed = await MessageLog.findOne({
         locationId,
+        telegramChatId: chatId,
         telegramMessageId: message.message_id,
         direction: MessageDirection.INBOUND,
       });
       if (alreadyProcessed) {
-        console.log(`Duplicate bot inbound message ${message.message_id} for location ${locationId}, skipping`);
+        console.log(`Duplicate bot inbound message ${message.message_id} in chat ${chatId} for location ${locationId}, skipping`);
         return res.json({ ok: true });
       }
 

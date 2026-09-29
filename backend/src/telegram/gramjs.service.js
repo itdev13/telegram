@@ -326,14 +326,17 @@ class GramJsService {
         { status: 'processing', lastAttemptAt: new Date(), $inc: { attempts: 1 } },
       );
 
-      // Dedup: skip if this Telegram message id was already processed (bot webhook may have handled it)
+      // Dedup: key on chatId too — Telegram message ids are unique per-chat, not
+      // globally, so without chatId, message #5 in one chat wrongly collides with
+      // message #5 in another and real messages get dropped.
       const alreadyProcessed = await MessageLog.findOne({
         locationId,
+        telegramChatId: chatIdNum,
         telegramMessageId: message.id,
         direction: MessageDirection.INBOUND,
       });
       if (alreadyProcessed) {
-        console.log(`Duplicate phone inbound message ${message.id} for location ${locationId}, skipping`);
+        console.log(`Duplicate phone inbound message ${message.id} in chat ${chatIdNum} for location ${locationId}, skipping`);
         await PendingUpdate.updateOne(
           { _id: pendingUpdate._id },
           { status: 'completed', processedAt: new Date() },
