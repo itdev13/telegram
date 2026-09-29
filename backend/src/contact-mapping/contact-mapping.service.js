@@ -40,10 +40,12 @@ class ContactMappingService {
       },
     );
 
-    // Store the mapping
+    // Store the mapping. telegramUserId is the sender's real user ID (telegramUser.id);
+    // it differs from telegramChatId in groups and is what member actions need.
     await ContactMapping.create({
       locationId,
       telegramChatId: chatId,
+      telegramUserId: telegramUser.id != null ? Number(telegramUser.id) : undefined,
       ghlContactId: contact.id,
       telegramUsername: telegramUser.username || undefined,
       telegramFirstName: telegramUser.first_name,

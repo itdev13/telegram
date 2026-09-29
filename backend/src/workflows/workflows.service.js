@@ -412,9 +412,15 @@ class WorkflowsService {
     let userIdSource = userId ? 'input' : 'none';
     if (!userId && contactId) {
       const mapping = await this.contactMapping.getContactMapping(locationId, contactId);
-      if (mapping?.telegramChatId) {
-        userId = mapping.telegramChatId; // 1:1 chatId === the user's Telegram ID
-        userIdSource = 'contact-mapping';
+      // Prefer the stored telegramUserId (the person). Only fall back to telegramChatId
+      // when it's a real user id — i.e. a 1:1 DM (positive). A negative chatId is a group
+      // and must NOT be used as the user to remove.
+      if (mapping?.telegramUserId) {
+        userId = mapping.telegramUserId;
+        userIdSource = 'contact-mapping (userId)';
+      } else if (mapping?.telegramChatId && mapping.telegramChatId > 0) {
+        userId = mapping.telegramChatId;
+        userIdSource = 'contact-mapping (dm chatId)';
       }
     }
     if (!userId) {

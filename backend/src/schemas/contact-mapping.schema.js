@@ -4,6 +4,10 @@ const ContactMappingSchema = new mongoose.Schema(
   {
     locationId: { type: String, required: true, index: true },
     telegramChatId: { type: Number, required: true },
+    // The sender's actual Telegram user ID. Distinct from telegramChatId, which for a
+    // GROUP is the group's id — so this is what group-member actions (Remove from Group)
+    // must use to target the person. For a 1:1 DM it equals telegramChatId.
+    telegramUserId: { type: Number },
     ghlContactId: { type: String, required: true },
     telegramUsername: { type: String },
     telegramFirstName: { type: String, required: true },
