@@ -115,16 +115,35 @@ class WorkflowsService {
         ),
       );
 
+      // GHL reports a deleted trigger as "trigger with id: <x> is deleted. skipping
+      // execution" — sometimes in a 2xx response body, sometimes in an error body.
+      const isTriggerDeleted = (payload) => {
+        const text = JSON.stringify(payload || '').toLowerCase();
+        return /trigger with id:.*is deleted/.test(text) || text.includes('trigger is deleted');
+      };
+
       for (let i = 0; i < results.length; i++) {
         const sub = subscriptions[i];
         if (results[i].status === 'fulfilled') {
-          console.log(`[Workflows] Fired ${triggerKey} → workflow ${sub.workflowId} (location ${locationId})`);
+          // A 200 can still carry "trigger is deleted" in the body — clean it up.
+          if (isTriggerDeleted(results[i].value?.data)) {
+            await this._markSubscriptionDeleted(sub, 'GHL reported trigger deleted (200 body)');
+          } else {
+            console.log(`[Workflows] Fired ${triggerKey} → workflow ${sub.workflowId} (location ${locationId})`);
+          }
         } else {
           const err = results[i].reason;
           const status = err.response?.status;
           const ghlMsg = err.response?.data?.message || err.response?.data?.error || err.message || 'Unknown error';
-          const reason = classifyWorkflowError(status, ghlMsg);
 
+          // If GHL says the trigger is deleted, stop firing it — mark our subscription
+          // deleted so we don't keep hitting a dead workflow trigger.
+          if (isTriggerDeleted(err.response?.data) || /is deleted/.test(String(ghlMsg).toLowerCase())) {
+            await this._markSubscriptionDeleted(sub, `GHL reported trigger deleted: ${ghlMsg}`);
+            continue;
+          }
+
+          const reason = classifyWorkflowError(status, ghlMsg);
           console.error(
             `[Workflows] Failed to fire ${triggerKey} → workflow ${sub.workflowId} (location ${locationId})\n` +
             `  Status: ${status || 'no-response'}\n` +
@@ -136,6 +155,23 @@ class WorkflowsService {
       }
     } catch (error) {
       console.error(`[Workflows] fireTrigger error for ${triggerKey} @ ${locationId}: ${error.message}`);
+    }
+  }
+
+  /**
+   * Mark a workflow subscription deleted so we stop firing a trigger GHL has already
+   * removed. Mirrors what the DELETED subscription webhook does — this is the safety
+   * net for when that webhook was missed and GHL rejects the fire as "trigger deleted".
+   */
+  async _markSubscriptionDeleted(sub, reason) {
+    try {
+      await WorkflowSubscription.updateOne(
+        { _id: sub._id },
+        { status: 'deleted' },
+      );
+      console.warn(`[Workflows] Subscription auto-deleted (${sub.triggerKey} / workflow ${sub.workflowId}) — ${reason}`);
+    } catch (err) {
+      console.error(`[Workflows] Failed to auto-delete subscription ${sub._id}: ${err.message}`);
     }
   }
 
