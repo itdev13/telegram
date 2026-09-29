@@ -430,10 +430,22 @@ function createWebhooksRouter(
       // to reconnect their Telegram, rather than seeing a generic "failed".
       const emsg = error.message || '';
       const isPhoneDown =
-        /No active phone connection|AUTH_KEY_UNREGISTERED|SESSION_REVOKED/i.test(emsg);
+        /No active phone connection|AUTH_KEY_UNREGISTERED|SESSION_REVOKED|USER_DEACTIVATED|AUTH_KEY_DUPLICATED/i.test(emsg);
       const failReason = isPhoneDown
         ? 'Telegram phone session expired — reconnect your phone in the app to send messages.'
         : (emsg || 'Telegram send failed');
+
+      // The session died mid-send (revoked on Telegram's side). Mark the phone inactive
+      // so the app shows the "reconnect your Telegram" banner and we stop trying — this
+      // send path doesn't go through connect(), so it wouldn't be flagged otherwise.
+      if (isPhoneDown) {
+        try {
+          await Installation.updateOne({ locationId }, { 'phoneConfig.isActive': false });
+          console.warn(`[Phone] Session revoked mid-send for ${locationId} — marked inactive, needs reconnect`);
+        } catch (flagErr) {
+          console.error(`[Phone] Failed to flag session inactive for ${locationId}: ${flagErr.message}`);
+        }
+      }
 
       await ghlService.updateMessageStatus(locationId, messageId, 'failed', failReason);
 
