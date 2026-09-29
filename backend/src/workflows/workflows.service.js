@@ -397,21 +397,33 @@ class WorkflowsService {
     const groupId = data.groupId || data.group_id;
     let userId = data.userId || data.user_id || data.telegramUserId;
 
+    // TESTING: log exactly what GHL sent us for this action.
+    console.log(
+      `[Action:remove-from-group][payload] location=${locationId} contactId=${contactId} ` +
+      `data=${JSON.stringify(data)}`,
+    );
+
     if (!groupId) throw new Error('groupId is required — the group ID (e.g. -1001234567890) or @username.');
 
     // If no explicit userId is given, remove the WORKFLOW'S CONTACT — resolve their
     // Telegram ID from the stored mapping, exactly like Send Message does. This covers
     // the common "this contact cancelled → remove them" case with no manual input.
     // An explicit userId still wins (for removing an arbitrary group member).
+    let userIdSource = userId ? 'input' : 'none';
     if (!userId && contactId) {
       const mapping = await this.contactMapping.getContactMapping(locationId, contactId);
       if (mapping?.telegramChatId) {
         userId = mapping.telegramChatId; // 1:1 chatId === the user's Telegram ID
+        userIdSource = 'contact-mapping';
       }
     }
     if (!userId) {
       throw new Error('Could not determine who to remove — the contact has no Telegram mapping. Provide a User ID, or use a contact who has messaged on Telegram.');
     }
+
+    console.log(
+      `[Action:remove-from-group][resolved] group=${groupId} userId=${userId} (from ${userIdSource})`,
+    );
 
     const chat = this._normalizeChatId(groupId);
     const member = this._normalizeChatId(userId);
