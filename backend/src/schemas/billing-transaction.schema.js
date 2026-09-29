@@ -23,6 +23,7 @@ const BillingTransactionSchema = new mongoose.Schema(
         'send_file_to_group',
         'generate_invite_link',
         'edit_group_permissions',
+        'remove_from_group',
         'send_message_user',
         'send_message_group',
         'send_reaction',

@@ -177,6 +177,25 @@ class TelegramService {
     return true;
   }
 
+  /**
+   * Remove (kick) a user from a group/supergroup. The bot must be an admin with the
+   * "ban users" permission. We banChatMember to remove them, then immediately
+   * unbanChatMember so they are NOT permanently banned — they can rejoin later.
+   */
+  async removeChatMember(botToken, chatId, userId) {
+    await this._callTelegramApi(botToken, 'banChatMember', {
+      chat_id: chatId,
+      user_id: userId,
+    });
+    // Lift the ban right away — this is a kick, not a permanent ban.
+    await this._callTelegramApi(botToken, 'unbanChatMember', {
+      chat_id: chatId,
+      user_id: userId,
+      only_if_banned: true,
+    });
+    return true;
+  }
+
   // ── File Downloads ─────────────────────────────────────────
 
   async getFileUrl(botToken, fileId) {

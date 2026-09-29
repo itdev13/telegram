@@ -249,14 +249,16 @@ class ConnectionManager {
 
   async sendToGroup(locationId, groupId, text) {
     const client = await this._getClientOrThrow(locationId);
-    const result = await client.sendMessage(groupId, { message: text });
+    const peer = await this._resolvePeer(client, groupId);
+    const result = await client.sendMessage(peer, { message: text });
     console.log(`[Phone] Message sent to group ${groupId} (location ${locationId}), msgId=${result.id}`);
     return result.id;
   }
 
   async sendFileToGroup(locationId, groupId, fileUrl, caption) {
     const client = await this._getClientOrThrow(locationId);
-    const result = await client.sendMessage(groupId, {
+    const peer = await this._resolvePeer(client, groupId);
+    const result = await client.sendMessage(peer, {
       file: fileUrl,
       message: caption || '',
       forceDocument: true,
@@ -267,9 +269,10 @@ class ConnectionManager {
 
   async editGroupPermissions(locationId, chatId, permissions) {
     const client = await this._getClientOrThrow(locationId);
+    const peer = await this._resolvePeer(client, chatId);
     await client.invoke(
       new Api.messages.EditChatDefaultBannedRights({
-        peer: chatId,
+        peer,
         bannedRights: new Api.ChatBannedRights({
           untilDate: 0,
           sendMessages: !permissions.sendMessages,
@@ -286,6 +289,34 @@ class ConnectionManager {
       }),
     );
     console.log(`[Phone] Group permissions updated for chat ${chatId} (location ${locationId})`);
+    return true;
+  }
+
+  /**
+   * Remove (kick) a user from a supergroup/channel via the connected phone account.
+   * The account must be an admin with ban rights. We ban (viewMessages:true) to remove
+   * them, then lift the ban so it's a kick — they can rejoin, not permanently banned.
+   */
+  async removeFromGroup(locationId, groupId, userId) {
+    const client = await this._getClientOrThrow(locationId);
+    const channel = await this._resolvePeer(client, groupId);
+    const participant = await this._resolvePeer(client, userId);
+    await client.invoke(
+      new Api.channels.EditBanned({
+        channel,
+        participant,
+        bannedRights: new Api.ChatBannedRights({ untilDate: 0, viewMessages: true }),
+      }),
+    );
+    // Lift all restrictions so the user is only removed, not permanently banned.
+    await client.invoke(
+      new Api.channels.EditBanned({
+        channel,
+        participant,
+        bannedRights: new Api.ChatBannedRights({ untilDate: 0 }),
+      }),
+    );
+    console.log(`[Phone] Removed user ${userId} from group ${groupId} (location ${locationId})`);
     return true;
   }
 
@@ -398,6 +429,24 @@ class ConnectionManager {
       throw err;
     }
     return client;
+  }
+
+  /**
+   * Resolve a group/chat identifier (numeric id OR @username) into a proper Telegram
+   * entity that GramJS admin calls (EditBanned, EditChatDefaultBannedRights, etc.)
+   * require. getEntity handles both a numeric id and a @username; on failure it throws
+   * a clear, user-facing error instead of a cryptic RPC error.
+   */
+  async _resolvePeer(client, identifier) {
+    try {
+      return await client.getEntity(identifier);
+    } catch (err) {
+      throw new Error(
+        `Could not find the Telegram group "${identifier}". ` +
+        `Use the group's @username (public groups) or its numeric ID (e.g. -1001234567890), ` +
+        `and make sure the connected account is a member/admin. (${err.message})`,
+      );
+    }
   }
 }
 

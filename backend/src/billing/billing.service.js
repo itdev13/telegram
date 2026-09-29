@@ -11,6 +11,7 @@ const DEFAULT_PRICING = {
   send_file_to_group: 0.02, // $0.02 per execution
   generate_invite_link: 0.02, // $0.02 per execution
   edit_group_permissions: 0.03, // $0.03 per execution
+  remove_from_group: 0.02, // $0.02 — same as generate_invite_link (add/remove group membership pair)
   send_message_user: 0.02, // $0.02 per execution
   send_message_group: 0.02, // $0.02 per execution
   send_reaction: 0.01, // $0.01 per execution
@@ -23,6 +24,8 @@ const METER_IDS = {
   send_file_to_group: process.env.METER_ID_SEND_FILE_GROUP || '',
   generate_invite_link: process.env.METER_ID_INVITE_LINK || '',
   edit_group_permissions: process.env.METER_ID_EDIT_GROUP_PERMS || '',
+  // remove_from_group shares the invite-link meter — add (invite) and remove are one pair.
+  remove_from_group: process.env.METER_ID_INVITE_LINK || '',
   send_message_user: process.env.METER_ID_SEND_MSG_USER || '',
   send_message_group: process.env.METER_ID_SEND_MSG_GROUP || '',
   send_reaction: process.env.METER_ID_SEND_REACTION || '',

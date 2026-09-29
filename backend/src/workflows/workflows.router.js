@@ -226,6 +226,20 @@ function createWorkflowsRouter(workflowsService, billingService) {
     }
   });
 
+  // Remove a user from a group (e.g. plan cancelled, spam). Bot/phone must be admin.
+  router.post('/actions/remove-from-group', async (req, res) => {
+    const payload = req.body;
+    logPayload('remove-from-group', payload);
+    try {
+      await chargeFirst('remove_from_group', payload);
+      const result = await workflowsService.executeRemoveFromGroup(payload);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      console.error(`Action remove-from-group failed: ${error.message}`);
+      actionError(res, error);
+    }
+  });
+
   return router;
 }
 

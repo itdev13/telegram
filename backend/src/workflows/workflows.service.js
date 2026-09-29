@@ -188,6 +188,18 @@ class WorkflowsService {
     return payload.data || payload.inputData || {};
   }
 
+  /**
+   * Accept a Telegram chat/group identifier as either a numeric ID (e.g. -1001234567890)
+   * or a public @username (e.g. @mygroup / mygroup). Numeric → Number so the Bot/MTProto
+   * APIs get the real chat id; username → the string as-is (Telegram resolves it).
+   * Private groups have no username, so those must use the numeric ID.
+   */
+  _normalizeChatId(value) {
+    const s = String(value).trim();
+    if (/^-?\d+$/.test(s)) return Number(s); // numeric id (groups are negative)
+    return s.startsWith('@') ? s : `@${s}`; // normalize username to @form
+  }
+
   async executeSendMessage(payload) {
     const { locationId, contactId } = payload.extras;
     const { message, photoUrl, documentUrl, caption } = this._getData(payload);
@@ -346,19 +358,49 @@ class WorkflowsService {
     if (!groupId) throw new Error('groupId is required');
     if (!message && !fileUrl) throw new Error('At least one of message or fileUrl is required');
 
+    const chat = this._normalizeChatId(groupId);
     const { transport, botToken } = await this._resolveTransport(locationId);
     let messageId;
 
     if (transport === 'phone') {
-      if (message) messageId = await this.connectionManager.sendToGroup(locationId, Number(groupId), message);
-      if (fileUrl) messageId = await this.connectionManager.sendFileToGroup(locationId, Number(groupId), fileUrl, caption || '');
+      if (message) messageId = await this.connectionManager.sendToGroup(locationId, chat, message);
+      if (fileUrl) messageId = await this.connectionManager.sendFileToGroup(locationId, chat, fileUrl, caption || '');
     } else {
-      if (message) messageId = await this.telegram.sendMessage(botToken, Number(groupId), message);
-      if (fileUrl) messageId = await this.telegram.sendDocument(botToken, Number(groupId), fileUrl, caption || undefined);
+      if (message) messageId = await this.telegram.sendMessage(botToken, chat, message);
+      if (fileUrl) messageId = await this.telegram.sendDocument(botToken, chat, fileUrl, caption || undefined);
     }
 
     console.log(`Workflow action [${transport}]: sent to group ${groupId}, messageId=${messageId}`);
     return { messageId, status: 'sent', groupId };
+  }
+
+  /**
+   * Remove a user from a Telegram group/supergroup. Use for automations like "plan
+   * cancelled" or "spam detected". Requires the bot (or connected phone account) to be
+   * an admin with ban rights. This is a kick — the user is removed but can rejoin
+   * later (e.g. via an invite link). It does NOT permanently ban them.
+   */
+  async executeRemoveFromGroup(payload) {
+    const { locationId } = payload.extras;
+    const data = this._getData(payload);
+    const groupId = data.groupId || data.group_id;
+    const userId = data.userId || data.user_id || data.telegramUserId;
+
+    if (!groupId) throw new Error('groupId is required — the group ID (e.g. -1001234567890) or @username.');
+    if (!userId) throw new Error('userId is required — the Telegram user ID to remove.');
+
+    const chat = this._normalizeChatId(groupId);
+    const member = this._normalizeChatId(userId);
+    const { transport, botToken } = await this._resolveTransport(locationId);
+
+    if (transport === 'phone') {
+      await this.connectionManager.removeFromGroup(locationId, chat, member);
+    } else {
+      await this.telegram.removeChatMember(botToken, chat, member);
+    }
+
+    console.log(`Workflow action [${transport}]: removed user ${userId} from group ${groupId}`);
+    return { status: 'removed', groupId, userId };
   }
 
   async executeSendReaction(payload) {
@@ -456,12 +498,13 @@ class WorkflowsService {
     const { groupId, permissions } = this._getData(payload);
     if (!groupId || !permissions) throw new Error('groupId and permissions are required');
 
+    const chat = this._normalizeChatId(groupId);
     const { transport, botToken } = await this._resolveTransport(locationId);
 
     if (transport === 'phone') {
-      await this.connectionManager.editGroupPermissions(locationId, Number(groupId), permissions);
+      await this.connectionManager.editGroupPermissions(locationId, chat, permissions);
     } else {
-      await this.telegram.setChatPermissions(botToken, Number(groupId), permissions);
+      await this.telegram.setChatPermissions(botToken, chat, permissions);
     }
 
     console.log(`Workflow action [${transport}]: edited group permissions for ${groupId}`);
