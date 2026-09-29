@@ -240,8 +240,9 @@ class ConnectionManager {
 
   async generateInviteLink(locationId, chatId) {
     const client = await this._getClientOrThrow(locationId);
+    const peer = await this._resolvePeer(client, chatId);
     const result = await client.invoke(
-      new Api.messages.ExportChatInvite({ peer: chatId }),
+      new Api.messages.ExportChatInvite({ peer }),
     );
     console.log(`[Phone] Invite link generated for chat ${chatId} (location ${locationId}): ${result.link}`);
     return result.link;

@@ -434,18 +434,17 @@ class WorkflowsService {
   async executeGenerateInviteLink(payload) {
     const { locationId, contactId } = payload.extras;
     const { groupId } = this._getData(payload);
-    if (!groupId) throw new Error('groupId is required — provide the numeric Telegram group/supergroup ID (e.g. -1001234567890)');
+    if (!groupId) throw new Error('groupId is required — a public group @username, or the numeric ID (e.g. -1001234567890) for private groups.');
 
-    const parsedGroupId = Number(groupId);
-    if (isNaN(parsedGroupId)) throw new Error(`groupId must be a numeric Telegram group ID, got: "${groupId}". Do not pass an invite link URL.`);
+    const chat = this._normalizeChatId(groupId);
 
     // Step 1: generate the link (we always need the transport/botToken for the group action)
     const { transport, botToken } = await this._resolveTransport(locationId);
     let inviteLink;
     if (transport === 'phone') {
-      inviteLink = await this.connectionManager.generateInviteLink(locationId, parsedGroupId);
+      inviteLink = await this.connectionManager.generateInviteLink(locationId, chat);
     } else {
-      inviteLink = await this.telegram.generateInviteLink(botToken, parsedGroupId);
+      inviteLink = await this.telegram.generateInviteLink(botToken, chat);
     }
     console.log(`Workflow action [${transport}]: generated invite link for group ${groupId}`);
 
