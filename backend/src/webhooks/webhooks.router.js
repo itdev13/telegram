@@ -8,6 +8,52 @@ const PhoneAuthSession = require('../schemas/phone-auth-session.schema');
 const ContactMapping = require('../schemas/contact-mapping.schema');
 const { formatError } = require('../utils/format-error');
 const { ghlSignatureGuard, GHL_WEBHOOK_VERIFY_MODE } = require('./ghl-signature');
+const path = require('path');
+const { persistAttachment, mediaCategory, extFromMime } = require('../media/media-store');
+
+// Bot API refuses getFile for anything larger than 20 MB.
+const BOT_DOWNLOAD_MAX_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Pick the media out of a Bot API message. Returns null for text-only messages.
+ * Order matters: Telegram also fills `document` on GIFs (`animation`), so
+ * animation must be checked before document.
+ */
+function extractBotMedia(message) {
+  if (message.photo && message.photo.length > 0) {
+    const largest = message.photo[message.photo.length - 1];
+    return {
+      fileId: largest.file_id,
+      fileSize: largest.file_size,
+      mimeType: 'image/jpeg',
+      category: 'photo',
+      label: '🖼️ Photo',
+    };
+  }
+
+  const pick = (obj, label, defaultMime) => ({
+    fileId: obj.file_id,
+    fileSize: obj.file_size,
+    filename: obj.file_name,
+    mimeType: obj.mime_type || defaultMime,
+    label,
+  });
+
+  let media = null;
+  if (message.animation) media = pick(message.animation, '🎞️ GIF', 'video/mp4');
+  else if (message.video) media = pick(message.video, '🎬 Video', 'video/mp4');
+  else if (message.video_note) media = pick(message.video_note, '🎬 Video message', 'video/mp4');
+  else if (message.voice) media = pick(message.voice, '🎤 Voice message', 'audio/ogg');
+  else if (message.audio) media = pick(message.audio, '🎵 Audio', 'audio/mpeg');
+  else if (message.document) {
+    media = pick(message.document, `📎 File${message.document.file_name ? `: ${message.document.file_name}` : ''}`, 'application/octet-stream');
+  } else if (message.sticker) {
+    return { sticker: true, emoji: message.sticker.emoji };
+  }
+
+  if (media) media.category = mediaCategory(media.mimeType);
+  return media;
+}
 
 function createWebhooksRouter(
   settingsService,
@@ -101,20 +147,47 @@ function createWebhooksRouter(
         messageText = `[Edited] ${messageText}`;
       }
 
-      // Step 6: Handle attachments (photos, documents)
+      // Step 6: Handle attachments (photo, video, voice, audio, file, GIF, sticker).
+      // Files are downloaded server-side and uploaded to GHL so the link is permanent
+      // and never exposes the bot token.
       const attachments = [];
-      const botToken = await settingsService.getBotToken(locationId);
+      const media = extractBotMedia(message);
 
-      if (botToken) {
-        if (message.photo && message.photo.length > 0) {
-          const largestPhoto = message.photo[message.photo.length - 1];
-          const fileUrl = await telegramService.getFileUrl(botToken, largestPhoto.file_id);
-          attachments.push(fileUrl);
+      if (media?.sticker) {
+        // Stickers are .webp/.tgs, which GHL can't show — send the emoji instead.
+        if (!messageText) messageText = `${media.emoji || ''} (sticker)`.trim();
+      } else if (media) {
+        const botToken = await settingsService.getBotToken(locationId);
+        let attachmentUrl = null;
+
+        if (botToken && !(media.fileSize > BOT_DOWNLOAD_MAX_BYTES)) {
+          try {
+            const { buffer, filePath } = await telegramService.downloadFile(botToken, media.fileId);
+            attachmentUrl = await persistAttachment(ghlService, {
+              locationId,
+              contactId: ghlContactId,
+              buffer,
+              // Name from the mime type when Telegram gives no file name — its own
+              // paths use .oga for voice, which GHL's upload rejects (it wants .ogg).
+              filename:
+                media.filename ||
+                (extFromMime(media.mimeType)
+                  ? `telegram-${media.category}${extFromMime(media.mimeType)}`
+                  : path.basename(filePath)),
+              mimeType: media.mimeType,
+            });
+          } catch (err) {
+            console.warn(`Failed to fetch ${media.label} for location ${locationId}: ${formatError(err)}`);
+          }
         }
 
-        if (message.document) {
-          const fileUrl = await telegramService.getFileUrl(botToken, message.document.file_id);
-          attachments.push(fileUrl);
+        if (attachmentUrl) {
+          attachments.push(attachmentUrl);
+        } else {
+          // Never sync an empty bubble — tell the agent what the customer sent.
+          const reason = media.fileSize > BOT_DOWNLOAD_MAX_BYTES ? 'too large to load' : 'could not be loaded';
+          const note = `[${media.label} — ${reason}]`;
+          messageText = messageText ? `${messageText}\n${note}` : note;
         }
       }
 
@@ -163,7 +236,11 @@ function createWebhooksRouter(
 
       // Step 9: Fire workflow triggers (fire-and-forget)
       if (workflowsService) {
-        const messageType = message.text ? 'text' : message.photo ? 'photo' : message.document ? 'document' : 'other';
+        const messageType = message.text
+          ? 'text'
+          : media && !media.sticker
+            ? media.category
+            : 'other';
         const triggerPayload = {
           // Use activeContactId, NOT the original ghlContactId — if the contact was
           // deleted in GHL and recreated above, activeContactId is the live one. Using
@@ -200,8 +277,8 @@ function createWebhooksRouter(
             .catch((err) => console.error(`[Workflows] bot command trigger: ${err.message}`));
         }
 
-        // Media received (photo or document)
-        if (messageType === 'photo' || messageType === 'document') {
+        // Media received (photo, video, audio, document) — same categories as phone mode
+        if (['photo', 'video', 'audio', 'document'].includes(messageType)) {
           const mediaPayload = {
             ...triggerPayload,
             mediaType: messageType,
