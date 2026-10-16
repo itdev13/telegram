@@ -198,10 +198,15 @@ class TelegramService {
 
   // ── File Downloads ─────────────────────────────────────────
 
-  async getFileUrl(botToken, fileId) {
+  // Download a file's bytes server-side. We never hand the file URL to GHL because
+  // it embeds the bot token and expires after ~1 hour. Bot API caps downloads at 20 MB.
+  async downloadFile(botToken, fileId) {
     const res = await axios.get(`${TELEGRAM_API}/bot${botToken}/getFile?file_id=${fileId}`);
     const filePath = res.data.result.file_path;
-    return `${TELEGRAM_API}/file/bot${botToken}/${filePath}`;
+    const file = await axios.get(`${TELEGRAM_API}/file/bot${botToken}/${filePath}`, {
+      responseType: 'arraybuffer',
+    });
+    return { buffer: Buffer.from(file.data), filePath };
   }
 
   // ── Internal Helper ────────────────────────────────────────

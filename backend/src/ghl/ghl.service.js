@@ -179,6 +179,35 @@ class GhlService {
     };
   }
 
+  // ── Attachments ────────────────────────────────────────────
+
+  // Upload a file to GHL's own storage so the conversation keeps a permanent link
+  // (Telegram file links expire and bot links embed the bot token). GHL accepts
+  // either conversationId or contactId; we use contactId so it works for a brand
+  // new contact that has no conversation yet. Max 5 MB per file.
+  async uploadAttachment(locationId, { contactId, buffer, filename, mimeType }) {
+    const res = await this._apiRequest(locationId, (token) => {
+      // Rebuilt per attempt — a FormData body can't be safely re-sent on retry.
+      const form = new FormData();
+      form.append('locationId', locationId);
+      form.append('contactId', contactId);
+      form.append('fileAttachment', new Blob([buffer], { type: mimeType }), filename);
+      return axios.post(`${this.apiBase}/conversations/messages/upload`, form, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Version: this.apiVersion,
+        },
+      });
+    });
+
+    // Response shape: { uploadedFiles: { "<filename>": "<url>" } }
+    const url = Object.values(res.data?.uploadedFiles || {})[0];
+    if (!url) {
+      throw new Error(`GHL upload returned no URL: ${JSON.stringify(res.data)}`);
+    }
+    return url;
+  }
+
   // ── Message Status Updates ─────────────────────────────────
 
   async updateMessageStatus(locationId, messageId, status, error) {

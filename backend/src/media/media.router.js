@@ -2,9 +2,7 @@ const { Router } = require('express');
 const path = require('path');
 const fs = require('fs');
 const rateLimit = require('express-rate-limit');
-
-const MEDIA_DIR = path.join(process.cwd(), 'tmp', 'media');
-const MEDIA_MAX_AGE_MS = 60 * 60 * 1000; // 1 hour
+const { MEDIA_DIR, MEDIA_MAX_AGE_MS, mimeFromExt } = require('./media-store');
 
 function createMediaRouter() {
   const router = Router();
@@ -31,18 +29,7 @@ function createMediaRouter() {
     }
 
     // Determine content type from extension
-    const ext = path.extname(sanitized).toLowerCase();
-    const mimeTypes = {
-      '.jpg': 'image/jpeg',
-      '.jpeg': 'image/jpeg',
-      '.png': 'image/png',
-      '.gif': 'image/gif',
-      '.webp': 'image/webp',
-      '.pdf': 'application/pdf',
-      '.mp4': 'video/mp4',
-    };
-
-    const contentType = mimeTypes[ext] || 'application/octet-stream';
+    const contentType = mimeFromExt(path.extname(sanitized));
     res.setHeader('Content-Type', contentType);
     res.setHeader('Cache-Control', 'private, max-age=3600');
 
