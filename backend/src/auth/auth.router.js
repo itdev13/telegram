@@ -218,7 +218,24 @@ function createAuthRouter(authService) {
         error.response?.data?.error_description?.includes('authorization code');
 
       if (isCodeReused) {
-        return res.send(renderInstallSuccessPage({ alreadyCompleted: true }));
+        // A reused/expired code means THIS exchange failed. Only show "success" if the
+        // install actually completed on an earlier hit (a fresh installation with tokens
+        // exists). Otherwise the install never finished — don't show a false success page
+        // that leaves the location half-installed with no tokens.
+        let installed = false;
+        try {
+          installed = await authService.wasRecentlyInstalled();
+        } catch (checkErr) {
+          console.warn(`[OAuth] install-verify check failed: ${checkErr.message}`);
+        }
+        if (installed) {
+          return res.send(renderInstallSuccessPage({ alreadyCompleted: true }));
+        }
+        return res
+          .status(400)
+          .send(renderInstallErrorPage(
+            'Install could not be completed — the authorization code expired or was already used. Please start the install again from the Marketplace, and let the page finish without refreshing.',
+          ));
       }
 
       res.status(500).send(renderInstallErrorPage(error.message));

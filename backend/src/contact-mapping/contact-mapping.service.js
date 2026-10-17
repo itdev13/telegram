@@ -67,35 +67,17 @@ class ContactMappingService {
       telegramUser.last_name,
       {
         tags: ['telegram', 'telesync'],
+        // GHL v2 contacts API expects customFields as { key, field_value }. The old
+        // { key, value } shape is silently ignored (fields never save). Keep this in
+        // sync with updateContact, which also uses field_value.
         customFields: [
-          {
-            key: 'telegram_username',
-            value: telegramUser.username || '',
-          },
-          {
-            key: 'telegram_chat_id',
-            value: String(chatId),
-          },
-          {
-            key: 'telegram_user_id',
-            value: telegramUser.id != null ? String(telegramUser.id) : '',
-          },
-          {
-            key: 'telegram_connection',
-            value: source, // 'bot' or 'phone'
-          },
-          {
-            key: 'telegram_bot',
-            value: connectionId || '',
-          },
-          {
-            key: 'telegram_first_seen',
-            value: new Date().toISOString(),
-          },
-          {
-            key: 'telegram_last_message_at',
-            value: new Date().toISOString(),
-          },
+          { key: 'telegram_username', field_value: telegramUser.username || '' },
+          { key: 'telegram_chat_id', field_value: String(chatId) },
+          { key: 'telegram_user_id', field_value: telegramUser.id != null ? String(telegramUser.id) : '' },
+          { key: 'telegram_connection', field_value: source }, // 'bot' or 'phone'
+          { key: 'telegram_bot', field_value: connectionId || '' },
+          { key: 'telegram_first_seen', field_value: new Date().toISOString() },
+          { key: 'telegram_last_message_at', field_value: new Date().toISOString() },
         ],
       },
     );

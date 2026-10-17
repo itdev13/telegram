@@ -122,6 +122,27 @@ class AuthService {
     }
   }
 
+  /**
+   * Did a valid installation get created in the last few minutes? Used by the OAuth
+   * callback to decide whether a reused authorization code ("invalid_grant") means the
+   * install genuinely completed on the first hit (show success) or never completed at
+   * all (show error). We can't key on locationId here — a reused code never returns one —
+   * so we check for a fresh installation with real tokens within the window.
+   */
+  async wasRecentlyInstalled(windowMs = 5 * 60 * 1000) {
+    const since = new Date(Date.now() - windowMs);
+    const inst = await Installation.findOne({
+      status: 'active',
+      accessToken: { $exists: true, $nin: [null, ''] },
+      refreshToken: { $exists: true, $nin: [null, ''] },
+      installedAt: { $gte: since },
+    })
+      .sort({ installedAt: -1 })
+      .select('_id')
+      .lean();
+    return !!inst;
+  }
+
   // ── Fetch company locations ──────────────────────────────
 
   async _getCompanyLocations(accessToken, companyId) {
