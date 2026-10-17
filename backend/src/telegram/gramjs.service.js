@@ -5,6 +5,7 @@ const Installation = require('../schemas/installation.schema');
 const PhoneAuthSession = require('../schemas/phone-auth-session.schema');
 const PendingUpdate = require('../schemas/pending-update.schema');
 const { MessageLog, MessageDirection, MessageStatus } = require('../schemas/message-log.schema');
+const { persistAttachment, mediaCategory, extFromMime } = require('../media/media-store');
 
 class GramJsService {
   constructor(connectionManager, cryptoService, ghlService, contactMappingService, telegramService, workflowsService, billingService) {
@@ -382,20 +383,34 @@ class GramJsService {
       );
 
       // Step 6: Build message content
-      const messageText = message.text || message.message || '';
+      let messageText = message.text || message.message || '';
 
-      // Step 7: Handle media attachments
+      // Step 7: Handle media attachments — uploaded to GHL so links don't expire
       const attachments = [];
-      if (message.media && message.media.className !== 'MessageMediaEmpty') {
+      const mediaInfo = this._describeMedia(message.media);
+      if (mediaInfo?.sticker) {
+        // Stickers are .webp/.tgs, which GHL can't show — send the emoji instead.
+        if (!messageText) messageText = `${mediaInfo.emoji || ''} (sticker)`.trim();
+      } else if (mediaInfo) {
         try {
           const buffer = await this.connectionManager.downloadMedia(locationId, message.media);
           if (buffer) {
-            const mediaToken = await this._storeMediaTemp(buffer, message.media);
-            const mediaUrl = `${process.env.BACKEND_URL}/media/${mediaToken}`;
-            attachments.push(mediaUrl);
+            attachments.push(
+              await persistAttachment(this.ghlService, {
+                locationId,
+                contactId: ghlContactId,
+                buffer,
+                filename: mediaInfo.filename,
+                mimeType: mediaInfo.mimeType,
+              }),
+            );
           }
         } catch (err) {
           console.warn(`Failed to download media for location ${locationId}:`, err.message);
+        }
+        if (attachments.length === 0) {
+          const note = `[${mediaInfo.label} — could not be loaded]`;
+          messageText = messageText ? `${messageText}\n${note}` : note;
         }
       }
 
@@ -651,51 +666,45 @@ class GramJsService {
     }
   }
 
-  // ── Media Temp Storage ───────────────────────────────
+  // ── Media Description ────────────────────────────────
 
-  async _storeMediaTemp(buffer, media) {
-    const crypto = require('crypto');
-    const fs = require('fs');
-    const path = require('path');
+  /**
+   * Describe a GramJS message.media for upload: file name, mime type and a label
+   * for the fallback note. Returns null for media we don't download (link
+   * previews, locations, contacts, polls) and { sticker, emoji } for stickers.
+   */
+  _describeMedia(media) {
+    if (!media) return null;
 
-    const token = crypto.randomBytes(16).toString('hex');
-    const ext = this._guessExtension(media);
-    const filename = `${token}${ext}`;
-
-    const mediaDir = path.join(process.cwd(), 'tmp', 'media');
-    if (!fs.existsSync(mediaDir)) {
-      fs.mkdirSync(mediaDir, { recursive: true });
+    if (media.className === 'MessageMediaPhoto') {
+      return { filename: 'telegram-photo.jpg', mimeType: 'image/jpeg', label: '🖼️ Photo' };
     }
 
-    const filePath = path.join(mediaDir, filename);
-    fs.writeFileSync(filePath, buffer);
+    if (media.className !== 'MessageMediaDocument' || !media.document) return null;
 
-    // Schedule cleanup after 1 hour
-    setTimeout(() => {
-      try {
-        fs.unlinkSync(filePath);
-      } catch {
-        // file may already be deleted
-      }
-    }, 60 * 60 * 1000);
+    const attrs = media.document.attributes || [];
+    const sticker = attrs.find((a) => a.className === 'DocumentAttributeSticker');
+    if (sticker) return { sticker: true, emoji: sticker.alt };
 
-    return token + ext;
-  }
+    const mimeType = media.document.mimeType || 'application/octet-stream';
+    const category = mediaCategory(mimeType);
+    const isVoice = attrs.some((a) => a.className === 'DocumentAttributeAudio' && a.voice);
+    const isRound = attrs.some((a) => a.className === 'DocumentAttributeVideo' && a.roundMessage);
+    const isGif = attrs.some((a) => a.className === 'DocumentAttributeAnimated');
+    const original = attrs.find((a) => a.className === 'DocumentAttributeFilename')?.fileName;
 
-  _guessExtension(media) {
-    if (!media) return '';
-    const className = media.className || '';
-    if (className.includes('Photo')) return '.jpg';
-    if (media.document?.mimeType) {
-      const mime = media.document.mimeType;
-      if (mime.includes('pdf')) return '.pdf';
-      if (mime.includes('png')) return '.png';
-      if (mime.includes('jpeg') || mime.includes('jpg')) return '.jpg';
-      if (mime.includes('gif')) return '.gif';
-      if (mime.includes('webp')) return '.webp';
-      if (mime.includes('mp4')) return '.mp4';
-    }
-    return '';
+    let label = `📎 File${original ? `: ${original}` : ''}`;
+    if (isVoice) label = '🎤 Voice message';
+    else if (isRound) label = '🎬 Video message';
+    else if (isGif) label = '🎞️ GIF';
+    else if (category === 'video') label = '🎬 Video';
+    else if (category === 'audio') label = '🎵 Audio';
+    else if (category === 'photo') label = '🖼️ Photo';
+
+    // Voice notes have no file name; give everything a real extension so GHL
+    // recognises the type (e.g. .ogg, which its upload accepts).
+    const filename = original || `telegram-${category}${extFromMime(mimeType)}`;
+    return { filename, mimeType, label };
   }
 
   // ── Lifecycle ────────────────────────────────────────
