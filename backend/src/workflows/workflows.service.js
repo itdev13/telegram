@@ -275,6 +275,7 @@ class WorkflowsService {
       const text = links.length ? `${message}\n\n${links.join('\n')}` : message;
       const messageId = await this.connectionManager.sendMessage(locationId, chatId, text);
       console.log(`Workflow action [phone]: sent buttons-as-links to chat ${chatId}, messageId=${messageId}`);
+      await this._syncOutboundToGhl(locationId, contactId, chatId, text);
       return { messageId, status: 'sent', telegramChatId: chatId };
     }
 
@@ -290,6 +291,14 @@ class WorkflowsService {
 
     const messageId = await this.telegram.sendMessageWithButtons(botToken, chatId, message, inlineKeyboard);
     console.log(`Workflow action [bot]: sent buttons to chat ${chatId}, messageId=${messageId}`);
+    // Mirror to GHL. Inline keyboards don't render in the CRM thread, so append the
+    // button labels/URLs as readable lines so the agent sees what the contact received.
+    const buttonLines = buttons
+      .flat()
+      .filter((btn) => btn && btn.text)
+      .map((btn) => (btn.url ? `${btn.text}: ${btn.url}` : btn.text));
+    const ghlText = buttonLines.length ? `${message}\n\n${buttonLines.join('\n')}` : message;
+    await this._syncOutboundToGhl(locationId, contactId, chatId, ghlText);
     return { messageId, status: 'sent', telegramChatId: chatId };
   }
 
@@ -360,6 +369,7 @@ class WorkflowsService {
     }
 
     console.log(`Workflow action [${transport}]: sent message to chat ${chatId}, messageId=${messageId}`);
+    await this._syncOutboundToGhl(locationId, contactId, chatId, message);
     return { messageId, status: 'sent', telegramChatId: chatId };
   }
 
@@ -515,6 +525,8 @@ class WorkflowsService {
         }
         delivered = true;
         console.log(`Workflow action [${resolved.transport}]: delivered invite link to contact ${contactId}`);
+        // Mirror the delivered link into the GHL conversation so the thread shows it.
+        await this._syncOutboundToGhl(locationId, contactId, resolved.chatId, text);
       } catch (err) {
         deliveryError = err.message;
         console.error(`Workflow action: failed to deliver invite link to contact ${contactId}: ${err.message}`);
