@@ -34,7 +34,7 @@ const PRICING_DATA = [
 
 export default function PricingTab() {
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-w-3xl mx-auto">
       {/* How billing works */}
       <div className="bg-gradient-to-r from-sky-50 to-indigo-50 border border-sky-200 rounded-2xl p-5">
         <h3 className="text-sm font-semibold text-gray-900 mb-2">How Billing Works</h3>

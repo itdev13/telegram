@@ -128,7 +128,7 @@ export default function SupportTab({ user, ssoPayload }) {
   const isValid = formData.email && formData.subject && formData.message && !emailError;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-w-2xl mx-auto">
       {/* Header */}
       <div className="flex items-center gap-3">
         <div className="w-11 h-11 bg-gradient-to-br from-orange-500 to-red-600 rounded-xl flex items-center justify-center shadow-sm">

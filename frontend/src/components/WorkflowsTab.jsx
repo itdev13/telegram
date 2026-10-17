@@ -31,23 +31,27 @@ const ACTIONS = [
 
 export default function WorkflowsTab() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Triggers */}
       <div>
-        <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Triggers</div>
-        <div className="space-y-2">
+        <div className="flex items-center gap-2 mb-4">
+          <h3 className="text-sm font-bold text-gray-900">Triggers</h3>
+          <span className="text-xs font-semibold text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5">{TRIGGERS.length}</span>
+          <span className="h-px flex-1 bg-gradient-to-r from-gray-200 to-transparent" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {TRIGGERS.map((t) => (
-            <div key={t.name} className="flex items-center gap-3 bg-white border border-gray-200 rounded-xl px-4 py-3 shadow-sm">
+            <div key={t.name} className="group flex items-start gap-3 bg-white border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md hover:border-green-200 transition-all">
               <div className={`w-10 h-10 rounded-xl ${t.color} flex items-center justify-center text-lg shrink-0`}>
                 {t.icon}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-semibold text-gray-900">{t.name}</div>
-                <div className="text-xs text-gray-400">{t.summary}</div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-sm font-semibold text-gray-900 truncate">{t.name}</div>
+                  <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-green-500" />
+                </div>
+                <div className="text-xs text-gray-400 mt-0.5 leading-snug">{t.summary}</div>
               </div>
-              <span className="shrink-0 px-3 py-1 rounded-full text-xs font-bold text-green-600 bg-green-50 border border-green-200">
-                TRIGGER
-              </span>
             </div>
           ))}
         </div>
@@ -55,24 +59,25 @@ export default function WorkflowsTab() {
 
       {/* Actions */}
       <div>
-        <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Actions</div>
-        <div className="space-y-2">
+        <div className="flex items-center gap-2 mb-4">
+          <h3 className="text-sm font-bold text-gray-900">Actions</h3>
+          <span className="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-full px-2 py-0.5">{ACTIONS.length}</span>
+          <span className="h-px flex-1 bg-gradient-to-r from-gray-200 to-transparent" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {ACTIONS.map((a) => (
-            <div key={a.name} className="flex items-center gap-3 bg-white border border-gray-200 rounded-xl px-4 py-3 shadow-sm">
+            <div key={a.name} className="group flex items-start gap-3 bg-white border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md hover:border-indigo-200 transition-all">
               <div className={`w-10 h-10 rounded-xl ${a.color} flex items-center justify-center text-lg shrink-0`}>
                 {a.icon}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-semibold text-gray-900">{a.name}</div>
-                <div className="text-xs text-gray-400">{a.summary}</div>
-              </div>
-              <div className="shrink-0 flex items-center gap-2">
-                {a.price !== 'Free' && (
-                  <span className="text-[10px] text-gray-400">{a.price}</span>
-                )}
-                <span className="px-3 py-1 rounded-full text-xs font-bold text-indigo-600 bg-indigo-50 border border-indigo-200">
-                  ACTION
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-sm font-semibold text-gray-900 truncate">{a.name}</div>
+                  <span className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${a.price === 'Free' ? 'text-green-700 bg-green-50 border border-green-200' : 'text-gray-500 bg-gray-50 border border-gray-200'}`}>
+                    {a.price}
+                  </span>
+                </div>
+                <div className="text-xs text-gray-400 mt-0.5 leading-snug">{a.summary}</div>
               </div>
             </div>
           ))}
