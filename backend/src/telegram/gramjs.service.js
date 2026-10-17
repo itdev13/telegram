@@ -399,6 +399,21 @@ class GramJsService {
         if (special) messageText = special;
       }
 
+      // Lead capture: if the contact shared THEIR OWN phone (MTProto sets contact.userId
+      // === sender id), save it to the GHL contact's phone field. Best-effort.
+      const sharedContact = message.media?.className === 'MessageMediaContact' ? message.media : null;
+      if (sharedContact?.phoneNumber && String(sharedContact.userId) === String(telegramUser?.id)) {
+        const phone = String(sharedContact.phoneNumber).startsWith('+')
+          ? sharedContact.phoneNumber
+          : `+${sharedContact.phoneNumber}`;
+        try {
+          await this.ghlService.updateContact(locationId, ghlContactId, { phone });
+          console.log(`[Lead] Saved shared phone ${phone} to contact ${ghlContactId} (${locationId})`);
+        } catch (err) {
+          console.warn(`[Lead] Could not save shared phone for ${ghlContactId} (continuing): ${err.message}`);
+        }
+      }
+
       // Step 7: Handle media attachments — uploaded to GHL so links don't expire
       const attachments = [];
       const mediaInfo = this._describeMedia(message.media);

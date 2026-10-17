@@ -175,6 +175,21 @@ function createWebhooksRouter(
         if (special) messageText = special;
       }
 
+      // Lead capture: if the contact shared THEIR OWN phone number (Telegram sets
+      // contact.user_id === the sender's id for "share my contact"), save it to the GHL
+      // contact's phone field so the business can call/SMS from GHL. Best-effort.
+      if (message.contact?.phone_number && String(message.contact.user_id) === String(telegramUser?.id)) {
+        const phone = message.contact.phone_number.startsWith('+')
+          ? message.contact.phone_number
+          : `+${message.contact.phone_number}`;
+        try {
+          await ghlService.updateContact(locationId, ghlContactId, { phone });
+          console.log(`[Lead] Saved shared phone ${phone} to contact ${ghlContactId} (${locationId})`);
+        } catch (err) {
+          console.warn(`[Lead] Could not save shared phone for ${ghlContactId} (continuing): ${err.message}`);
+        }
+      }
+
       // Step 6: Handle attachments (photo, video, voice, audio, file, GIF, sticker).
       // Files are downloaded server-side and uploaded to GHL so the link is permanent
       // and never exposes the bot token.
