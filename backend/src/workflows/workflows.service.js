@@ -13,12 +13,16 @@ class WorkflowsService {
 
   /**
    * Reflect an outbound workflow message in the GHL conversation (best-effort).
-   * A workflow "Send Message" reaches the customer on Telegram but wouldn't appear
-   * in the CRM thread unless we push it here. Never throws — a sync failure must not
-   * fail the action (the message already sent).
+   * A workflow send reaches the customer on Telegram but wouldn't appear in the CRM
+   * thread unless we push it here. Handles text AND media: pass `attachments` (array of
+   * public URLs) so a photo/document-only send still shows up in GHL — otherwise those
+   * sends were invisible to the agent. Never throws — a sync failure must not fail the
+   * action (the message already sent).
    */
-  async _syncOutboundToGhl(locationId, contactId, chatId, text) {
-    if (!this.ghl || !contactId || !text) return;
+  async _syncOutboundToGhl(locationId, contactId, chatId, text, attachments) {
+    const atts = Array.isArray(attachments) ? attachments.filter(Boolean) : [];
+    if (!this.ghl || !contactId) return;
+    if (!text && atts.length === 0) return; // nothing to mirror
     try {
       const Installation = require('../schemas/installation.schema');
       const inst = await Installation.findOne({ locationId }).select('conversationProviderId').lean();
@@ -26,7 +30,8 @@ class WorkflowsService {
       await this.ghl.addOutboundMessage(locationId, {
         conversationProviderId: inst.conversationProviderId,
         contactId,
-        message: text,
+        ...(text ? { message: text } : {}),
+        ...(atts.length ? { attachments: atts } : {}),
         altId: String(chatId),
       });
     } catch (err) {
@@ -231,8 +236,11 @@ class WorkflowsService {
 
     console.log(`Workflow action [${transport}]: sent to chat ${chatId}, messageId=${messageId}`);
 
-    // Mirror the outbound into the GHL conversation so the CRM thread is complete.
-    if (message) await this._syncOutboundToGhl(locationId, contactId, chatId, message);
+    // Mirror the outbound into the GHL conversation so the CRM thread is complete —
+    // including photo/document sends (previously only text was copied, so media-only
+    // sends never appeared in GHL). Caption becomes the message text when present.
+    const attachments = [photoUrl, documentUrl].filter(Boolean);
+    await this._syncOutboundToGhl(locationId, contactId, chatId, message || caption || '', attachments);
 
     return { messageId, status: 'sent', telegramChatId: chatId };
   }
