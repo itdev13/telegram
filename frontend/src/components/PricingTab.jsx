@@ -16,6 +16,7 @@ const PRICING_DATA = [
       { action: 'Send file to group', price: 0.02, unit: 'per execution' },
       { action: 'Generate invite link', price: 0.02, unit: 'per execution' },
       { action: 'Edit group permissions', price: 0.03, unit: 'per execution' },
+      { action: 'Remove from group', price: 0.02, unit: 'per execution' },
       { action: 'React to message', price: 0.01, unit: 'per execution' },
     ],
   },
@@ -26,6 +27,7 @@ const PRICING_DATA = [
       { action: 'Edit message', price: 0, unit: 'free' },
       { action: 'Delete message', price: 0, unit: 'free' },
       { action: 'Forward message', price: 0, unit: 'free' },
+      { action: 'Answer callback (button tap)', price: 0, unit: 'free' },
     ],
   },
 ];
