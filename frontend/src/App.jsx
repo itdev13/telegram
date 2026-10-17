@@ -42,7 +42,7 @@ export default function App() {
   // ── Loading ──────────────────────────────────────
   if (appState === 'loading') {
     return (
-      <div className="max-w-[720px] mx-auto px-6 py-8 min-h-screen">
+      <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
         <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
           <div className="w-12 h-12 flex items-center justify-center"><Loader /></div>
           <p className="text-base font-medium text-gray-900">Connecting...</p>
@@ -55,7 +55,7 @@ export default function App() {
   // ── Error ────────────────────────────────────────
   if (appState === 'error') {
     return (
-      <div className="max-w-[720px] mx-auto px-6 py-8 min-h-screen">
+      <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
         <div className="flex gap-3 p-6 bg-red-50 border border-red-200 rounded-xl">
           <AlertCircle />
           <div>
@@ -76,7 +76,7 @@ export default function App() {
   // ── Connected (at least one) ─────────────────────
   if (appState === 'connected') {
     return (
-      <div className="max-w-[720px] mx-auto px-6 py-8 min-h-screen">
+      <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
         <Header botConnected={!!botInfo} phoneConnected={!!phoneInfo} />
         <WalletBanner user={user} ssoPayload={ssoPayload} />
         {phoneExpired && !phoneInfo && (
@@ -120,7 +120,7 @@ export default function App() {
 
   // ── Disconnected ─────────────────────────────────
   return (
-    <div className="max-w-[720px] mx-auto px-6 py-8 min-h-screen">
+    <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
       <Header botConnected={false} phoneConnected={false} />
 
       {phoneExpired && !setupType && (
@@ -201,7 +201,7 @@ export default function App() {
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <span className="w-2 h-2 rounded-full bg-green-400" />
-                  <span className="text-xs font-semibold text-gray-900">6 Triggers</span>
+                  <span className="text-xs font-semibold text-gray-900">12 Triggers</span>
                 </div>
                 <div className="space-y-1.5">
                   {[
@@ -222,7 +222,7 @@ export default function App() {
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <span className="w-2 h-2 rounded-full bg-telegram" />
-                  <span className="text-xs font-semibold text-gray-900">11 Actions</span>
+                  <span className="text-xs font-semibold text-gray-900">13 Actions</span>
                 </div>
                 <div className="space-y-1.5">
                   {[

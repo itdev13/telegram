@@ -72,7 +72,9 @@ export default function ConnectionDashboard({
 
       {/* Tab content */}
       {activeTab === 'connections' && (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+          {/* Left / main column: connections */}
+          <div className="lg:col-span-2 space-y-4">
           {/* Connected cards */}
           {botInfo && (
             <BotConnectedCard
@@ -119,21 +121,53 @@ export default function ConnectionDashboard({
             </div>
           )}
 
-          {/* Workflow automations hint */}
-          <div className="mt-6 pt-6 border-t border-gray-100">
+          </div>
+
+          {/* Right / sidebar column: automations + quick info */}
+          <div className="space-y-4">
+            {/* Workflow automations */}
             <button
               onClick={() => setActiveTab('workflows')}
-              className="w-full text-left flex items-start gap-3 p-4 bg-gradient-to-r from-sky-50 to-white rounded-xl border border-sky-100 hover:border-sky-200 transition-colors"
+              className="w-full text-left flex flex-col gap-2 p-5 bg-gradient-to-br from-sky-50 to-white rounded-2xl border border-sky-100 hover:border-sky-300 hover:shadow-sm transition-all"
             >
               <div className="text-2xl">⚡</div>
-              <div>
-                <div className="text-sm font-semibold text-gray-900 mb-1">Workflow Automations Available</div>
-                <p className="text-xs text-gray-500 leading-relaxed">
-                  Use <strong>6 triggers</strong> and <strong>11 actions</strong> in your workflows — auto-reply to messages, send to groups, react with emojis, and more.
-                  <span className="text-sky-600 font-medium ml-1">View details →</span>
-                </p>
-              </div>
+              <div className="text-sm font-semibold text-gray-900">Workflow Automations</div>
+              <p className="text-xs text-gray-500 leading-relaxed">
+                Use <strong>12 triggers</strong> and <strong>13 actions</strong> — auto-reply, send to groups, react with emojis, and more.
+              </p>
+              <span className="text-xs text-sky-600 font-medium mt-1">View details →</span>
             </button>
+
+            {/* At a glance */}
+            <div className="p-5 bg-white rounded-2xl border border-gray-200 shadow-sm">
+              <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">At a glance</div>
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-500">Bot</span>
+                  <span className={`font-medium ${botInfo ? 'text-green-600' : 'text-gray-400'}`}>
+                    {botInfo ? 'Connected' : 'Not connected'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-500">Phone</span>
+                  <span className={`font-medium ${phoneInfo ? 'text-green-600' : 'text-gray-400'}`}>
+                    {phoneInfo ? 'Connected' : 'Not connected'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-500">Two-way sync</span>
+                  <span className={`font-medium ${botInfo || phoneInfo ? 'text-green-600' : 'text-gray-400'}`}>
+                    {botInfo || phoneInfo ? 'Active' : 'Idle'}
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => setActiveTab('pricing')}
+                className="w-full mt-4 text-xs font-medium text-gray-600 hover:text-telegram bg-gray-50 hover:bg-sky-50 rounded-lg py-2 transition-colors"
+              >
+                View pricing →
+              </button>
+            </div>
           </div>
         </div>
       )}

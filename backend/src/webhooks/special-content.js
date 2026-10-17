@@ -9,20 +9,22 @@
 function describeSpecialContent(message) {
   if (!message || typeof message !== 'object') return '';
 
-  // Location / live location
-  if (message.location) {
-    const { latitude, longitude } = message.location;
-    if (latitude != null && longitude != null) {
-      return `[Location] https://maps.google.com/?q=${latitude},${longitude}`;
-    }
-  }
-
-  // Venue (named place — includes a location)
+  // Venue (named place) MUST be checked before location: Telegram sends a venue with
+  // BOTH message.venue AND message.location (for backward compatibility). Checking
+  // location first would render a venue as a plain map link and drop its name/address.
   if (message.venue) {
     const { title, address, location } = message.venue;
     const parts = [title, address].filter(Boolean).join(', ');
     const map = location ? ` https://maps.google.com/?q=${location.latitude},${location.longitude}` : '';
     return `[Venue] ${parts}${map}`.trim();
+  }
+
+  // Location / live location (plain, no venue attached)
+  if (message.location) {
+    const { latitude, longitude } = message.location;
+    if (latitude != null && longitude != null) {
+      return `[Location] https://maps.google.com/?q=${latitude},${longitude}`;
+    }
   }
 
   // Shared contact (vCard)
