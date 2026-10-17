@@ -5,6 +5,12 @@ const TRIGGERS = [
   { name: 'Media Received', summary: 'Photo, video, or document via bot or phone.', icon: '📎', color: 'bg-amber-50' },
   { name: 'Contact Reactivated', summary: 'Contact replies after 7+ days of silence.', icon: '🔄', color: 'bg-green-50' },
   { name: 'Message Failed', summary: 'Outbound message could not be delivered.', icon: '⚠️', color: 'bg-red-50' },
+  { name: 'Button Clicked', summary: 'Contact taps an inline keyboard button.', icon: '🔘', color: 'bg-indigo-50' },
+  { name: 'Message Edited', summary: 'Contact edits a message they sent.', icon: '✏️', color: 'bg-yellow-50' },
+  { name: 'Member Joined', summary: 'Someone joins a group your bot admins.', icon: '➕', color: 'bg-green-50' },
+  { name: 'Member Left', summary: 'Someone leaves or is removed from a group.', icon: '➖', color: 'bg-gray-50' },
+  { name: 'Bot Blocked', summary: 'A contact blocks your bot.', icon: '🚫', color: 'bg-red-50' },
+  { name: 'Bot Unblocked', summary: 'A contact unblocks or restarts your bot.', icon: '✅', color: 'bg-green-50' },
 ];
 
 const ACTIONS = [
@@ -19,6 +25,8 @@ const ACTIONS = [
   { name: 'Delete Message', summary: 'Delete a message from any chat.', icon: '🗑️', color: 'bg-red-50', price: 'Free' },
   { name: 'Generate Invite Link', summary: 'Create invite link for group or channel.', icon: '🔗', color: 'bg-violet-50', price: '$0.02' },
   { name: 'Edit Group Permissions', summary: 'Update default permissions for a group.', icon: '🛡️', color: 'bg-emerald-50', price: '$0.03' },
+  { name: 'Remove from Group', summary: 'Kick a member from a Telegram group.', icon: '🚪', color: 'bg-rose-50', price: '$0.02' },
+  { name: 'Answer Callback', summary: 'Acknowledge an inline-button tap.', icon: '☑️', color: 'bg-cyan-50', price: 'Free' },
 ];
 
 export default function WorkflowsTab() {

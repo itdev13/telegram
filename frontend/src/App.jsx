@@ -7,6 +7,7 @@ import ConnectionDashboard from './components/ConnectionDashboard';
 import BotSetupCard from './components/BotSetupCard';
 import PhoneSetupCard from './components/PhoneSetupCard';
 import WalletBanner from './components/WalletBanner';
+import CrossPromoBanner from './components/CrossPromoBanner';
 import { Loader, AlertCircle } from './components/Icons';
 
 export default function App() {
@@ -110,6 +111,9 @@ export default function App() {
           onBotConnected={(bot) => { setBotInfo(bot); setAppState('connected'); }}
           onPhoneConnected={(phone) => { setPhoneInfo(phone); setPhoneExpired(false); setAppState('connected'); }}
         />
+        <div className="mt-6">
+          <CrossPromoBanner />
+        </div>
       </div>
     );
   }
@@ -137,10 +141,15 @@ export default function App() {
       )}
 
       {!setupType && (
-        <ConnectionTypeSelector
-          onSelectBot={() => setSetupType('bot')}
-          onSelectPhone={() => setSetupType('phone')}
-        />
+        <>
+          <ConnectionTypeSelector
+            onSelectBot={() => setSetupType('bot')}
+            onSelectPhone={() => setSetupType('phone')}
+          />
+          <div className="mt-6">
+            <CrossPromoBanner />
+          </div>
+        </>
       )}
 
       {setupType === 'bot' && (
