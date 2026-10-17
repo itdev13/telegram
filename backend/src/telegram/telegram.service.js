@@ -36,7 +36,10 @@ class TelegramService {
     const res = await axios.post(`${TELEGRAM_API}/bot${botToken}/setWebhook`, {
       url: webhookUrl,
       secret_token: webhookSecret,
-      allowed_updates: ['message', 'edited_message'],
+      // callback_query: inline-button taps. my_chat_member: the bot's own status in a
+      // chat (blocked/unblocked, added/removed). chat_member: other members joining/
+      // leaving a group the bot administers (requires the bot to be an admin to receive).
+      allowed_updates: ['message', 'edited_message', 'callback_query', 'my_chat_member', 'chat_member'],
       drop_pending_updates: false,
     });
 
@@ -138,6 +141,17 @@ class TelegramService {
     await this._callTelegramApi(botToken, 'pinChatMessage', {
       chat_id: chatId,
       message_id: messageId,
+    });
+    return true;
+  }
+
+  // Acknowledge an inline-button tap so the client's loading spinner clears. Optional
+  // `text` shows a small toast/alert to the user. Best-effort — callbacks expire ~15min.
+  async answerCallbackQuery(botToken, callbackQueryId, text, showAlert = false) {
+    await this._callTelegramApi(botToken, 'answerCallbackQuery', {
+      callback_query_id: callbackQueryId,
+      ...(text ? { text } : {}),
+      ...(showAlert ? { show_alert: true } : {}),
     });
     return true;
   }

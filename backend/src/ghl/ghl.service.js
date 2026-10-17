@@ -89,6 +89,91 @@ class GhlService {
     return res.data.contact;
   }
 
+  /**
+   * Update an existing GHL contact. `fields` may include customFields (array of
+   * { key, field_value }) and standard fields. Best-effort caller responsibility —
+   * this throws on API error like other methods.
+   */
+  async updateContact(locationId, contactId, fields) {
+    const res = await this._apiRequest(locationId, (token) =>
+      axios.put(`${this.apiBase}/contacts/${contactId}`, fields, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Version: this.apiVersion,
+          'Content-Type': 'application/json',
+        },
+      }),
+    );
+    return res.data.contact;
+  }
+
+  // ── Custom Field Definitions ───────────────────────────────
+
+  // List a location's contact custom fields (so we can create only the missing ones).
+  async listCustomFields(locationId) {
+    const res = await this._apiRequest(locationId, (token) =>
+      axios.get(`${this.apiBase}/locations/${locationId}/customFields`, {
+        params: { model: 'contact' },
+        headers: { Authorization: `Bearer ${token}`, Version: this.apiVersion },
+      }),
+    );
+    return res.data.customFields || [];
+  }
+
+  async createCustomField(locationId, { name, dataType = 'TEXT' }) {
+    const res = await this._apiRequest(locationId, (token) =>
+      axios.post(
+        `${this.apiBase}/locations/${locationId}/customFields`,
+        { name, dataType, model: 'contact' },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Version: this.apiVersion,
+            'Content-Type': 'application/json',
+          },
+        },
+      ),
+    );
+    return res.data.customField;
+  }
+
+  /**
+   * Ensure the Telegram custom fields exist on this location so values we send on the
+   * contact actually persist (GHL silently drops values for undefined fields). Idempotent
+   * and best-effort — never throws; a failure here must not block connect.
+   *
+   * GHL derives the fieldKey from the name as `contact.<snake_case_name>`. We name them so
+   * the resulting keys match what contact-mapping writes (telegram_username, etc.).
+   */
+  async ensureTelegramCustomFields(locationId) {
+    const WANT = [
+      { key: 'telegram_username', name: 'Telegram Username' },
+      { key: 'telegram_chat_id', name: 'Telegram Chat ID' },
+      { key: 'telegram_user_id', name: 'Telegram User ID' },
+      { key: 'telegram_connection', name: 'Telegram Connection' },
+      { key: 'telegram_bot', name: 'Telegram Bot' },
+      { key: 'telegram_first_seen', name: 'Telegram First Seen' },
+      { key: 'telegram_last_message_at', name: 'Telegram Last Message At' },
+    ];
+    try {
+      const existing = await this.listCustomFields(locationId);
+      const have = new Set(
+        existing.map((f) => (f.fieldKey || '').replace(/^contact\./, '')),
+      );
+      for (const f of WANT) {
+        if (have.has(f.key)) continue;
+        try {
+          await this.createCustomField(locationId, { name: f.name });
+          console.log(`[GHL] Created custom field "${f.name}" for ${locationId}`);
+        } catch (err) {
+          console.warn(`[GHL] Could not create custom field "${f.name}" for ${locationId}: ${err.response?.data?.message || err.message}`);
+        }
+      }
+    } catch (err) {
+      console.warn(`[GHL] ensureTelegramCustomFields skipped for ${locationId}: ${err.response?.data?.message || err.message}`);
+    }
+  }
+
   async searchContactByCustomField(locationId, fieldKey, value) {
     try {
       const res = await this._apiRequest(locationId, (token) =>

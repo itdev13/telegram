@@ -6,6 +6,7 @@ const PhoneAuthSession = require('../schemas/phone-auth-session.schema');
 const PendingUpdate = require('../schemas/pending-update.schema');
 const { MessageLog, MessageDirection, MessageStatus } = require('../schemas/message-log.schema');
 const { persistAttachment, mediaCategory, extFromMime } = require('../media/media-store');
+const { TRIGGERS } = require('../workflows/trigger-keys');
 
 class GramJsService {
   constructor(connectionManager, cryptoService, ghlService, contactMappingService, telegramService, workflowsService, billingService) {
@@ -281,6 +282,11 @@ class GramJsService {
 
     console.log(`Phone connected for location ${locationId}: @${me.username || me.id}`);
 
+    // Ensure Telegram custom fields exist so contact data persists in GHL (best-effort).
+    if (this.ghlService) {
+      this.ghlService.ensureTelegramCustomFields(locationId).catch(() => {});
+    }
+
     return {
       connected: true,
       user: {
@@ -384,6 +390,14 @@ class GramJsService {
 
       // Step 6: Build message content
       let messageText = message.text || message.message || '';
+
+      // Special content (location/contact/poll/venue) has no text and isn't a downloadable
+      // file — without this it syncs as a blank thread entry. MTProto shapes differ from the
+      // Bot API, so describe them here.
+      if (!messageText) {
+        const special = this._describeSpecialMedia(message.media);
+        if (special) messageText = special;
+      }
 
       // Step 7: Handle media attachments — uploaded to GHL so links don't expire
       const attachments = [];
@@ -504,7 +518,7 @@ class GramJsService {
 
         console.log(`[Workflows] Firing telegram_message_received for location ${locationId} (phone)`);
         this.workflows
-          .fireTrigger('telegram_message_received', locationId, triggerPayload)
+          .fireTrigger(TRIGGERS.MESSAGE_RECEIVED, locationId, triggerPayload)
           .catch((err) => console.error(`[Workflows] Failed to fire message trigger: ${err.message}`));
 
         // Media received (photo, video, audio, document)
@@ -516,14 +530,14 @@ class GramJsService {
           };
           console.log(`[Workflows] Firing telegram_media_received for location ${locationId} (phone, ${mediaType})`);
           this.workflows
-            .fireTrigger('telegram_media_received', locationId, mediaPayload)
+            .fireTrigger(TRIGGERS.MEDIA_RECEIVED, locationId, mediaPayload)
             .catch((err) => console.error(`[Workflows] Failed to fire media trigger: ${err.message}`));
         }
 
         if (isNewContact) {
           console.log(`[Workflows] Firing new_telegram_contact for location ${locationId} (phone)`);
           this.workflows
-            .fireTrigger('new_telegram_contact', locationId, triggerPayload)
+            .fireTrigger(TRIGGERS.NEW_CONTACT, locationId, triggerPayload)
             .catch((err) => console.error(`[Workflows] Failed to fire new contact trigger: ${err.message}`));
         }
       }
@@ -651,7 +665,7 @@ class GramJsService {
       // Fire the trigger so workflows can react (e.g. pause the Conversation AI bot).
       if (this.workflows && mappingContactId) {
         this.workflows
-          .fireTrigger('telegram_agent_reply', locationId, {
+          .fireTrigger(TRIGGERS.AGENT_REPLY, locationId, {
             contactId: mappingContactId,
             telegramChatId: chatIdNum,
             telegramUserId: chatIdNum, // agent replied to a 1:1 contact — chatId is their user ID
@@ -705,6 +719,38 @@ class GramJsService {
     // recognises the type (e.g. .ogg, which its upload accepts).
     const filename = original || `telegram-${category}${extFromMime(mimeType)}`;
     return { filename, mimeType, label };
+  }
+
+  /**
+   * Render MTProto "special" media (geo location, venue, contact, poll) into readable
+   * text for GHL. Returns '' when the media isn't one of these. Shapes are GramJS/
+   * MTProto classes, not Bot API field names.
+   */
+  _describeSpecialMedia(media) {
+    if (!media || typeof media !== 'object') return '';
+    const cls = media.className;
+
+    if ((cls === 'MessageMediaGeo' || cls === 'MessageMediaGeoLive') && media.geo) {
+      return `[Location] https://maps.google.com/?q=${media.geo.lat},${media.geo.long}`;
+    }
+    if (cls === 'MessageMediaVenue') {
+      const parts = [media.title, media.address].filter(Boolean).join(', ');
+      const map = media.geo ? ` https://maps.google.com/?q=${media.geo.lat},${media.geo.long}` : '';
+      return `[Venue] ${parts}${map}`.trim();
+    }
+    if (cls === 'MessageMediaContact') {
+      const name = [media.firstName, media.lastName].filter(Boolean).join(' ');
+      return `[Contact] ${[name, media.phoneNumber].filter(Boolean).join(' · ')}`.trim();
+    }
+    if (cls === 'MessageMediaPoll' && media.poll) {
+      const q = media.poll.question?.text || media.poll.question || '';
+      const opts = Array.isArray(media.poll.answers)
+        ? media.poll.answers.map((a) => a.text?.text || a.text).filter(Boolean)
+        : [];
+      const optLine = opts.length ? `\n- ${opts.join('\n- ')}` : '';
+      return `[Poll] ${q}${optLine}`.trim();
+    }
+    return '';
   }
 
   // ── Lifecycle ────────────────────────────────────────

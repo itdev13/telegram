@@ -23,6 +23,36 @@ class ContactMappingService {
           console.log(`Backfilled telegramUserId=${uid} for chat ${chatId} (${locationId})`);
         }
       }
+
+      // Keep GHL fields fresh without an API call on EVERY message. We refresh at most
+      // once per day (or immediately when the username changes). last_message_at is
+      // updated in the same call so it's useful for re-engagement without per-message cost.
+      // Best-effort — never blocks the message.
+      const newUsername = telegramUser?.username || '';
+      const usernameChanged = newUsername && newUsername !== existing.telegramUsername;
+      const lastSync = existing.ghlFieldsSyncedAt ? new Date(existing.ghlFieldsSyncedAt).getTime() : 0;
+      const staleBeyondADay = Date.now() - lastSync > 24 * 60 * 60 * 1000;
+
+      if (usernameChanged || staleBeyondADay) {
+        try {
+          const customFields = [
+            { key: 'telegram_last_message_at', field_value: new Date().toISOString() },
+          ];
+          if (usernameChanged) customFields.push({ key: 'telegram_username', field_value: newUsername });
+
+          await this.ghlService.updateContact(locationId, existing.ghlContactId, { customFields });
+          await ContactMapping.updateOne(
+            { _id: existing._id },
+            {
+              ghlFieldsSyncedAt: new Date(),
+              ...(usernameChanged ? { telegramUsername: newUsername } : {}),
+            },
+          );
+        } catch (err) {
+          console.warn(`[ContactMapping] GHL field refresh failed for ${existing.ghlContactId} (continuing): ${err.message}`);
+        }
+      }
+
       return { ghlContactId: existing.ghlContactId, isNew: false };
     }
 
@@ -45,6 +75,26 @@ class ContactMappingService {
           {
             key: 'telegram_chat_id',
             value: String(chatId),
+          },
+          {
+            key: 'telegram_user_id',
+            value: telegramUser.id != null ? String(telegramUser.id) : '',
+          },
+          {
+            key: 'telegram_connection',
+            value: source, // 'bot' or 'phone'
+          },
+          {
+            key: 'telegram_bot',
+            value: connectionId || '',
+          },
+          {
+            key: 'telegram_first_seen',
+            value: new Date().toISOString(),
+          },
+          {
+            key: 'telegram_last_message_at',
+            value: new Date().toISOString(),
           },
         ],
       },

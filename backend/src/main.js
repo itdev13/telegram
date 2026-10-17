@@ -43,7 +43,7 @@ async function bootstrap() {
   const telegramService = new TelegramService();
   const ghlService = new GhlService(authService);
   const contactMappingService = new ContactMappingService(ghlService);
-  const settingsService = new SettingsService(cryptoService, telegramService, authService);
+  const settingsService = new SettingsService(cryptoService, telegramService, authService, ghlService);
   const billingService = new BillingService(authService);
   const referralService = new ReferralService();
   const connectionManager = new ConnectionManager(cryptoService);

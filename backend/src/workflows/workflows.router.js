@@ -1,14 +1,17 @@
 const { Router } = require('express');
+const { toGhlActionMessage } = require('./action-errors');
 
 function createWorkflowsRouter(workflowsService, billingService) {
   const router = Router();
 
   /**
    * Return a structured error to GHL with 400 so the workflow step shows as failed.
-   * GHL displays the `message` field in the execution history.
+   * GHL displays the `message` field in the execution history, so we translate raw
+   * Telegram/axios errors into clear, actionable guidance (toGhlActionMessage) instead
+   * of leaking "Request failed with status code 400".
    */
   function actionError(res, error) {
-    const message = error.message || 'Action failed';
+    const message = toGhlActionMessage(error);
     return res.status(400).json({ success: false, message, error: message });
   }
 
@@ -37,10 +40,12 @@ function createWorkflowsRouter(workflowsService, billingService) {
       if (charge.success) console.log(`[Billing] ${actionType} charge OK: ${charge.chargeId}`);
       return;
     }
-    // Real charge failure — block the action.
+    // Real charge failure — block the action, with a message that matches the actual cause.
     console.warn(`[Billing] ${actionType} blocked — charge failed: ${charge.error}`);
-    const err = new Error('Wallet has insufficient funds — recharge to resume messaging.');
-    throw err;
+    const msg = charge.insufficientFunds
+      ? 'Wallet has insufficient funds — top up the GHL wallet to resume this action.'
+      : 'Billing could not process this action. Please try again, or contact support if it persists.';
+    throw new Error(msg);
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -209,6 +214,19 @@ function createWorkflowsRouter(workflowsService, billingService) {
       res.json({ success: true, data: result });
     } catch (error) {
       console.error(`Action pin-message failed: ${error.message}`);
+      actionError(res, error);
+    }
+  });
+
+  // Acknowledge an inline-button tap (pairs with the Button Clicked trigger). Not billed.
+  router.post('/actions/answer-callback', async (req, res) => {
+    const payload = req.body;
+    logPayload('answer-callback', payload);
+    try {
+      const result = await workflowsService.executeAnswerCallback(payload);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      console.error(`Action answer-callback failed: ${error.message}`);
       actionError(res, error);
     }
   });

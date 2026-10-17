@@ -53,7 +53,15 @@ function mimeFromExt(ext) {
 function extFromMime(mimeType) {
   if (!mimeType) return '';
   // Strip parameters, e.g. "audio/ogg; codecs=opus" → "audio/ogg"
-  return EXT_BY_MIME[mimeType.split(';')[0].trim().toLowerCase()] || '';
+  const base = mimeType.split(';')[0].trim().toLowerCase();
+  if (EXT_BY_MIME[base]) return EXT_BY_MIME[base];
+  // Last-ditch: derive a sensible extension from the subtype (e.g. audio/opus → .opus)
+  // so audio/video files are never stored extensionless (which breaks playback).
+  const [type, subtype] = base.split('/');
+  if (type === 'audio' || type === 'video' || type === 'image') {
+    if (subtype) return `.${subtype.replace(/^x-/, '')}`;
+  }
+  return '';
 }
 
 // Map a mime type to the coarse media category used by workflow triggers.
@@ -68,21 +76,34 @@ function mediaCategory(mimeType) {
 
 // Write a buffer to the temp media dir and return its public URL. Files expire
 // after an hour, so this is only a fallback for when the GHL upload is unavailable.
-function storeMediaTemp(buffer, ext) {
+// `mimeType` is persisted in a .meta sidecar so the router can serve the correct
+// Content-Type even when the extension is missing or non-standard (voice notes, opus).
+function storeMediaTemp(buffer, ext, mimeType) {
   if (!fs.existsSync(MEDIA_DIR)) {
     fs.mkdirSync(MEDIA_DIR, { recursive: true });
   }
 
-  const filename = `${crypto.randomBytes(16).toString('hex')}${ext || ''}`;
+  const base = crypto.randomBytes(16).toString('hex');
+  const filename = `${base}${ext || ''}`;
   const filePath = path.join(MEDIA_DIR, filename);
   fs.writeFileSync(filePath, buffer);
+
+  // Sidecar with the real content-type, so playback never depends on the extension.
+  if (mimeType) {
+    try {
+      fs.writeFileSync(`${filePath}.meta`, mimeType.split(';')[0].trim());
+    } catch {
+      // non-fatal — router falls back to extension-based detection
+    }
+  }
 
   // Schedule cleanup after 1 hour (the periodic sweep also catches restarts)
   setTimeout(() => {
     try {
       fs.unlinkSync(filePath);
+      fs.unlinkSync(`${filePath}.meta`);
     } catch {
-      // file may already be deleted
+      // file (or sidecar) may already be deleted
     }
   }, MEDIA_MAX_AGE_MS);
 
@@ -95,7 +116,9 @@ function storeMediaTemp(buffer, ext) {
  * file is too big for GHL or the upload fails, so the message still goes through.
  */
 async function persistAttachment(ghlService, { locationId, contactId, buffer, filename, mimeType }) {
-  const ext = path.extname(filename || '') || extFromMime(mimeType);
+  // Prefer an extension from the mime type for audio/video so a missing/odd filename
+  // extension never leaves the temp file unplayable. Fall back to the filename's own ext.
+  const ext = extFromMime(mimeType) || path.extname(filename || '');
 
   if (buffer.length <= GHL_UPLOAD_MAX_BYTES) {
     try {
@@ -116,7 +139,7 @@ async function persistAttachment(ghlService, { locationId, contactId, buffer, fi
     );
   }
 
-  return storeMediaTemp(buffer, ext);
+  return storeMediaTemp(buffer, ext, mimeType);
 }
 
 module.exports = {

@@ -177,12 +177,15 @@ class ConnectionManager {
 
   async sendDocument(locationId, chatId, documentUrl, caption) {
     const client = await this._getClientOrThrow(locationId);
+    // Let video/audio render natively (player/voice bubble) instead of a file blob.
+    // Only force-document for true documents so PDFs/zips/etc. stay as files.
+    const isPlayable = /\.(mp4|mov|webm|m4v|mp3|m4a|ogg|oga|wav|aac)(\?|$)/i.test(documentUrl);
     const result = await client.sendMessage(chatId, {
       file: documentUrl,
       message: caption || '',
-      forceDocument: true,
+      ...(isPlayable ? {} : { forceDocument: true }),
     });
-    console.log(`[Phone] Document sent to chat ${chatId} (location ${locationId}), msgId=${result.id}`);
+    console.log(`[Phone] ${isPlayable ? 'Media' : 'Document'} sent to chat ${chatId} (location ${locationId}), msgId=${result.id}`);
     return result.id;
   }
 

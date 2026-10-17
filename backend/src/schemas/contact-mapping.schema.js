@@ -13,6 +13,9 @@ const ContactMappingSchema = new mongoose.Schema(
     telegramFirstName: { type: String, required: true },
     source: { type: String, enum: ['bot', 'phone'], default: 'bot' },
     connectionId: { type: String, default: '' },
+    // Last time we refreshed the Telegram custom fields on the GHL contact (username,
+    // last_message_at). Throttles GHL writes to ~once/day instead of per message.
+    ghlFieldsSyncedAt: { type: Date },
   },
   { collection: 'contact_mappings', timestamps: { createdAt: true, updatedAt: false } },
 );

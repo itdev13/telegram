@@ -2,10 +2,11 @@ const Installation = require('../schemas/installation.schema');
 const CompanyLocation = require('../schemas/company-location.schema');
 
 class SettingsService {
-  constructor(cryptoService, telegramService, authService) {
+  constructor(cryptoService, telegramService, authService, ghlService) {
     this.crypto = cryptoService;
     this.telegram = telegramService;
     this.authService = authService;
+    this.ghlService = ghlService;
   }
 
   async getConfig(locationId) {
@@ -105,6 +106,11 @@ class SettingsService {
     }
 
     console.log(`Bot @${botInfo.username} connected for location: ${locationId}`);
+
+    // Ensure Telegram custom fields exist so contact data persists in GHL (best-effort).
+    if (this.ghlService) {
+      this.ghlService.ensureTelegramCustomFields(locationId).catch(() => {});
+    }
 
     return {
       connected: true,

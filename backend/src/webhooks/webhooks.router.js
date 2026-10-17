@@ -10,6 +10,8 @@ const { formatError } = require('../utils/format-error');
 const { ghlSignatureGuard, GHL_WEBHOOK_VERIFY_MODE } = require('./ghl-signature');
 const path = require('path');
 const { persistAttachment, mediaCategory, extFromMime } = require('../media/media-store');
+const { describeSpecialContent } = require('./special-content');
+const { TRIGGERS } = require('../workflows/trigger-keys');
 
 // Bot API refuses getFile for anything larger than 20 MB.
 const BOT_DOWNLOAD_MAX_BYTES = 20 * 1024 * 1024;
@@ -80,10 +82,29 @@ function createWebhooksRouter(
     // Step 1: Verify the webhook secret
     const expectedSecret = await settingsService.getWebhookSecret(locationId);
     if (!expectedSecret || secretToken !== expectedSecret) {
+      // Log it — a silent 401 here looks like "Telegram isn't hitting the server" when
+      // in fact it is, but the stored secret and the webhook's secret have drifted.
+      console.warn(
+        `[Webhook] Rejected Telegram update for ${locationId}: secret ${expectedSecret ? 'mismatch' : 'not configured'} — reconnect the bot to re-sync.`,
+      );
       return res.status(401).json({ error: 'Invalid Telegram webhook secret' });
     }
 
-    // Step 2: Extract the message (handle both new and edited messages)
+    // Step 2: Route non-message updates (inline-button taps, membership/block changes)
+    // before the message path. These are best-effort and always ack 200 to Telegram.
+    if (update.callback_query) {
+      handleCallbackQuery(locationId, update.callback_query).catch((err) =>
+        console.error(`[Webhook] callback_query handler failed for ${locationId}: ${err.message}`),
+      );
+      return res.json({ ok: true });
+    }
+    if (update.my_chat_member || update.chat_member) {
+      handleChatMemberUpdate(locationId, update.my_chat_member || update.chat_member, !!update.my_chat_member)
+        .catch((err) => console.error(`[Webhook] chat_member handler failed for ${locationId}: ${err.message}`));
+      return res.json({ ok: true });
+    }
+
+    // Step 2b: Extract the message (handle both new and edited messages)
     const message = update.message || update.edited_message;
     if (!message) {
       console.debug('Received Telegram update without a message, skipping');
@@ -145,6 +166,13 @@ function createWebhooksRouter(
       let messageText = message.text || message.caption || '';
       if (isEdited && messageText) {
         messageText = `[Edited] ${messageText}`;
+      }
+
+      // Special content (location, venue, contact, poll, dice) has no text/caption and
+      // isn't a downloadable file — without this it syncs as a blank thread entry.
+      if (!messageText) {
+        const special = describeSpecialContent(message);
+        if (special) messageText = special;
       }
 
       // Step 6: Handle attachments (photo, video, voice, audio, file, GIF, sticker).
@@ -261,19 +289,26 @@ function createWebhooksRouter(
         };
 
         // Always: message received
-        workflowsService.fireTrigger('telegram_message_received', locationId, triggerPayload)
+        workflowsService.fireTrigger(TRIGGERS.MESSAGE_RECEIVED, locationId, triggerPayload)
           .catch((err) => console.error(`[Workflows] message trigger: ${err.message}`));
+
+        // Edited message — we already ingest edited_message and prefix [Edited]; fire a
+        // distinct trigger so workflows can react to edits specifically.
+        if (isEdited) {
+          workflowsService.fireTrigger(TRIGGERS.MESSAGE_EDITED, locationId, triggerPayload)
+            .catch((err) => console.error(`[Workflows] edited trigger: ${err.message}`));
+        }
 
         // New contact
         if (isNewContact) {
-          workflowsService.fireTrigger('new_telegram_contact', locationId, triggerPayload)
+          workflowsService.fireTrigger(TRIGGERS.NEW_CONTACT, locationId, triggerPayload)
             .catch((err) => console.error(`[Workflows] new contact trigger: ${err.message}`));
         }
 
         // Bot command (message starts with /)
         if (messageText && messageText.startsWith('/')) {
           const command = messageText.split(' ')[0].split('@')[0]; // /start@botname → /start
-          workflowsService.fireTrigger('telegram_bot_command', locationId, { ...triggerPayload, command })
+          workflowsService.fireTrigger(TRIGGERS.BOT_COMMAND, locationId, { ...triggerPayload, command })
             .catch((err) => console.error(`[Workflows] bot command trigger: ${err.message}`));
         }
 
@@ -284,7 +319,7 @@ function createWebhooksRouter(
             mediaType: messageType,
             mediaUrl: attachments.length > 0 ? attachments[0] : '',
           };
-          workflowsService.fireTrigger('telegram_media_received', locationId, mediaPayload)
+          workflowsService.fireTrigger(TRIGGERS.MEDIA_RECEIVED, locationId, mediaPayload)
             .catch((err) => console.error(`[Workflows] media trigger: ${err.message}`));
         }
 
@@ -300,7 +335,7 @@ function createWebhooksRouter(
           }).lean();
 
           if (!recentMessage && !isNewContact) {
-            workflowsService.fireTrigger('telegram_contact_reactivated', locationId, triggerPayload)
+            workflowsService.fireTrigger(TRIGGERS.CONTACT_REACTIVATED, locationId, triggerPayload)
               .catch((err) => console.error(`[Workflows] reactivated trigger: ${err.message}`));
           }
         } catch (err) {
@@ -332,6 +367,122 @@ function createWebhooksRouter(
       res.json({ ok: false });
     }
   });
+
+  /**
+   * Charge an inbound-style event (button tap, member join/leave, block) the same way
+   * inbound messages are billed. A GHL-side meter config error must NOT swallow the
+   * event, so we proceed unless it's a genuine funds failure.
+   */
+  async function chargeInboundEvent(locationId, installation) {
+    if (!billingService || !installation) return true;
+    try {
+      const charge = await billingService.chargeForAction({
+        locationId,
+        companyId: installation.companyId,
+        actionType: 'telegram_inbound',
+      });
+      return billingService.shouldProceedAfterCharge(charge);
+    } catch (err) {
+      console.warn(`[Billing] inbound-event charge threw for ${locationId} (proceeding): ${err.message}`);
+      return true;
+    }
+  }
+
+  /**
+   * Inline-button tap (callback_query). Fires telegram_button_clicked with the button's
+   * callback data, then acknowledges the tap so Telegram stops the loading spinner.
+   */
+  async function handleCallbackQuery(locationId, cq) {
+    const from = cq.from || {};
+    const chatId = cq.message?.chat?.id ?? from.id;
+
+    // Always answer the callback so the client spinner clears (best-effort).
+    try {
+      const botToken = await settingsService.getBotToken(locationId);
+      if (botToken) await telegramService.answerCallbackQuery(botToken, cq.id);
+    } catch (err) {
+      console.warn(`[Webhook] answerCallbackQuery failed for ${locationId}: ${err.message}`);
+    }
+
+    const installation = await Installation.findOne({ locationId });
+    if (!installation) return;
+    if (!(await chargeInboundEvent(locationId, installation))) {
+      console.warn(`[Billing] button-click not fired for ${locationId} — charge failed`);
+      return;
+    }
+
+    const { ghlContactId } = await contactMappingService.getOrCreateContact(
+      locationId,
+      { id: from.id, first_name: from.first_name, last_name: from.last_name, username: from.username },
+      chatId,
+    );
+
+    if (workflowsService) {
+      workflowsService.fireTrigger(TRIGGERS.BUTTON_CLICKED, locationId, {
+        contactId: ghlContactId,
+        telegramChatId: chatId,
+        telegramUserId: from.id,
+        telegramUsername: from.username || '',
+        telegramFirstName: from.first_name || '',
+        callbackData: cq.data || '',
+        callbackQueryId: cq.id,
+        messageText: cq.message?.text || '',
+        telegramMessageId: cq.message?.message_id,
+        timestamp: new Date().toISOString(),
+      }).catch((err) => console.error(`[Workflows] button-click trigger: ${err.message}`));
+    }
+    console.log(`[Webhook] button clicked (${cq.data}) by ${from.id} in ${locationId}`);
+  }
+
+  /**
+   * Membership / block-status change. `isMyStatus` true → the bot's own status changed
+   * (my_chat_member): detect blocked/unblocked in a DM, or added/removed from a group.
+   * false → another member joined/left a group the bot administers (chat_member).
+   */
+  async function handleChatMemberUpdate(locationId, upd, isMyStatus) {
+    if (!upd) return;
+    const chat = upd.chat || {};
+    const newStatus = upd.new_chat_member?.status;
+    const oldStatus = upd.old_chat_member?.status;
+    const subject = upd.new_chat_member?.user || upd.from || {};
+
+    const installation = await Installation.findOne({ locationId });
+    if (!installation) return;
+
+    let triggerKey = null;
+    if (isMyStatus && chat.type === 'private') {
+      // In a 1:1, "kicked" = the user blocked the bot; "member" = unblocked/started.
+      if (newStatus === 'kicked' || newStatus === 'left') triggerKey = TRIGGERS.BOT_BLOCKED;
+      else if ((oldStatus === 'kicked' || oldStatus === 'left') && newStatus === 'member') triggerKey = TRIGGERS.BOT_UNBLOCKED;
+    } else {
+      // Group membership change for a member (or the bot) joining/leaving.
+      const joined = ['member', 'administrator', 'creator'].includes(newStatus) &&
+        ['left', 'kicked'].includes(oldStatus || 'left');
+      const left = ['left', 'kicked'].includes(newStatus) &&
+        ['member', 'administrator', 'creator'].includes(oldStatus);
+      if (joined) triggerKey = TRIGGERS.MEMBER_JOINED;
+      else if (left) triggerKey = TRIGGERS.MEMBER_LEFT;
+    }
+    if (!triggerKey || !workflowsService) return;
+
+    if (!(await chargeInboundEvent(locationId, installation))) {
+      console.warn(`[Billing] ${triggerKey} not fired for ${locationId} — charge failed`);
+      return;
+    }
+
+    workflowsService.fireTrigger(triggerKey, locationId, {
+      telegramChatId: chat.id,
+      chatType: chat.type,
+      chatTitle: chat.title || '',
+      telegramUserId: subject.id,
+      telegramUsername: subject.username || '',
+      telegramFirstName: subject.first_name || '',
+      oldStatus: oldStatus || '',
+      newStatus: newStatus || '',
+      timestamp: new Date().toISOString(),
+    }).catch((err) => console.error(`[Workflows] ${triggerKey} trigger: ${err.message}`));
+    console.log(`[Webhook] ${triggerKey} for ${locationId}: user ${subject.id} in chat ${chat.id}`);
+  }
 
   // ═══════════════════════════════════════════════════════════
   // OUTBOUND: GHL → Telegram
@@ -553,7 +704,7 @@ function createWebhooksRouter(
       // contact was never mapped — that's itself a common failure cause).
       if (workflowsService) {
         const failedChatId = telegramChatId != null ? telegramChatId : undefined;
-        workflowsService.fireTrigger('telegram_message_failed', locationId, {
+        workflowsService.fireTrigger(TRIGGERS.MESSAGE_FAILED, locationId, {
           contactId,
           locationId,
           messageId,

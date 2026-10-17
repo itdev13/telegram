@@ -465,6 +465,26 @@ class WorkflowsService {
     return { status: 'removed', groupId, userId };
   }
 
+  /**
+   * Acknowledge an inline-button tap. Pairs with the telegram_button_clicked trigger:
+   * pass the callbackQueryId from the trigger output, optionally a toast message.
+   * Bot-only (callback queries are a Bot API concept).
+   */
+  async executeAnswerCallback(payload) {
+    const { locationId } = payload.extras;
+    const data = this._getData(payload);
+    const callbackQueryId = data.callbackQueryId || data.callback_query_id;
+    const text = data.text || '';
+    const showAlert = data.showAlert === true || data.showAlert === 'true';
+    if (!callbackQueryId) throw new Error('callbackQueryId is required — pass it from the Telegram Button Clicked trigger output.');
+
+    const botToken = await this.settings.getBotToken(locationId);
+    if (!botToken) throw new Error('Answer Callback requires a bot connection.');
+
+    await this.telegram.answerCallbackQuery(botToken, callbackQueryId, text || undefined, showAlert);
+    return { status: 'answered' };
+  }
+
   async executeSendReaction(payload) {
     const { locationId, contactId } = payload.extras;
 
