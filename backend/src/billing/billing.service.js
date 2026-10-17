@@ -95,6 +95,7 @@ class BillingService {
     if (!chargeResult) return true; // billing disabled → don't block
     if (chargeResult.success) return true;
     if (chargeResult.meterMissing) return true; // config gap → allow
+    if (chargeResult.authError) return true; // our token is broken, not the customer's wallet → don't block
     return false; // real failure (insufficient funds, etc.) → block
   }
 
@@ -238,9 +239,20 @@ class BillingService {
         `  Hint: ${hint}`
       );
 
+      // An auth failure (expired/revoked OAuth token) is OUR problem, not the customer's
+      // wallet. Flag it so the caller can still deliver the message/fire the trigger
+      // instead of blocking the customer over a token we need to fix. The location still
+      // needs a reconnect, but syncing shouldn't silently stop meanwhile.
+      const isAuthError =
+        error.status === 401 ||
+        error.status === 403 ||
+        /invalid_grant|unauthorized|token/.test(ghlMsg) ||
+        /invalid_grant/.test((error.message || '').toLowerCase());
+
       return {
         success: false,
         insufficientFunds: !!error.insufficientFunds,
+        authError: isAuthError,
         transactionId: transaction._id.toString(),
         error: error.message,
         hint,

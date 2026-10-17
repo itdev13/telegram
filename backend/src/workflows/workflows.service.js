@@ -131,19 +131,26 @@ class WorkflowsService {
         ),
       );
 
-      // GHL reports a deleted trigger as "trigger with id: <x> is deleted. skipping
-      // execution" — sometimes in a 2xx response body, sometimes in an error body.
-      const isTriggerDeleted = (payload) => {
+      // GHL reports a dead trigger two ways: "trigger with id: <x> is deleted" and
+      // "trigger with id: <x> is inactive. skipping execution". Both mean the workflow
+      // trigger no longer accepts fires, so we stop firing it. Matching only "deleted"
+      // left "inactive" subscriptions firing (and erroring) on every message forever.
+      const isTriggerDead = (payload) => {
         const text = JSON.stringify(payload || '').toLowerCase();
-        return /trigger with id:.*is deleted/.test(text) || text.includes('trigger is deleted');
+        return (
+          /trigger with id:.*is deleted/.test(text) ||
+          text.includes('trigger is deleted') ||
+          /trigger with id:.*is inactive/.test(text) ||
+          text.includes('skipping execution')
+        );
       };
 
       for (let i = 0; i < results.length; i++) {
         const sub = subscriptions[i];
         if (results[i].status === 'fulfilled') {
-          // A 200 can still carry "trigger is deleted" in the body — clean it up.
-          if (isTriggerDeleted(results[i].value?.data)) {
-            await this._markSubscriptionDeleted(sub, 'GHL reported trigger deleted (200 body)');
+          // A 200 can still carry "trigger is deleted/inactive" in the body — clean it up.
+          if (isTriggerDead(results[i].value?.data)) {
+            await this._markSubscriptionDeleted(sub, 'GHL reported trigger dead (200 body)');
           } else {
             console.log(`[Workflows] Fired ${triggerKey} → workflow ${sub.workflowId} (location ${locationId})`);
           }
@@ -152,10 +159,10 @@ class WorkflowsService {
           const status = err.response?.status;
           const ghlMsg = err.response?.data?.message || err.response?.data?.error || err.message || 'Unknown error';
 
-          // If GHL says the trigger is deleted, stop firing it — mark our subscription
-          // deleted so we don't keep hitting a dead workflow trigger.
-          if (isTriggerDeleted(err.response?.data) || /is deleted/.test(String(ghlMsg).toLowerCase())) {
-            await this._markSubscriptionDeleted(sub, `GHL reported trigger deleted: ${ghlMsg}`);
+          // If GHL says the trigger is deleted OR inactive, stop firing it — mark our
+          // subscription deleted so we don't keep hitting a dead workflow trigger.
+          if (isTriggerDead(err.response?.data) || /is deleted|is inactive|skipping execution/.test(String(ghlMsg).toLowerCase())) {
+            await this._markSubscriptionDeleted(sub, `GHL reported trigger dead: ${ghlMsg}`);
             continue;
           }
 
