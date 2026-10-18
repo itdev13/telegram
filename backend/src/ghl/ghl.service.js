@@ -7,6 +7,20 @@ class GhlService {
     this.apiVersion = process.env.GHL_API_VERSION;
     if (!this.apiBase) throw new Error('GHL_API_BASE is required');
     if (!this.apiVersion) throw new Error('GHL_API_VERSION is required');
+    // Per-location cache of { telegram_key: customFieldId }, so contact create/update can
+    // set values by field ID. Populated on connect (ensureTelegramCustomFields) and lazily.
+    this._tgFieldIds = new Map();
+  }
+
+  /**
+   * Get the { key: fieldId } map for a location's Telegram custom fields, ensuring the
+   * folder + fields exist. Cached in-memory so it's one call per location per process.
+   */
+  async getTelegramFieldIds(locationId) {
+    if (this._tgFieldIds.has(locationId)) return this._tgFieldIds.get(locationId);
+    const idMap = await this.ensureTelegramCustomFields(locationId);
+    this._tgFieldIds.set(locationId, idMap);
+    return idMap;
   }
 
   // ── API Request Wrapper (401 retry + 429 backoff) ───────────
@@ -109,7 +123,7 @@ class GhlService {
 
   // ── Custom Field Definitions ───────────────────────────────
 
-  // List a location's contact custom fields (so we can create only the missing ones).
+  // List a location's contact custom fields AND folders (so we create only what's missing).
   async listCustomFields(locationId) {
     const res = await this._apiRequest(locationId, (token) =>
       axios.get(`${this.apiBase}/locations/${locationId}/customFields`, {
@@ -117,19 +131,48 @@ class GhlService {
         headers: { Authorization: `Bearer ${token}`, Version: this.apiVersion },
       }),
     );
-    return res.data.customFields || [];
+    return {
+      fields: res.data.customFields || [],
+      folders: res.data.folders || res.data.customFieldFolders || [],
+    };
   }
 
-  async createCustomField(locationId, { name, dataType = 'TEXT' }) {
+  async createCustomFieldFolder(locationId, name) {
     const res = await this._apiRequest(locationId, (token) =>
       axios.post(
         `${this.apiBase}/locations/${locationId}/customFields`,
-        { name, dataType, model: 'contact' },
+        { name, model: 'contact', documentType: 'folder', dataType: 'TEXT' },
         {
           headers: {
             Authorization: `Bearer ${token}`,
             Version: this.apiVersion,
             'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+        },
+      ),
+    );
+    // Response key varies by version: customFieldFolder / customField / top-level id.
+    return res.data.customFieldFolder?.id || res.data.customField?.id || res.data.id;
+  }
+
+  async createCustomField(locationId, { name, dataType = 'TEXT', parentId }) {
+    const res = await this._apiRequest(locationId, (token) =>
+      axios.post(
+        `${this.apiBase}/locations/${locationId}/customFields`,
+        {
+          name,
+          dataType,
+          model: 'contact',
+          documentType: 'field',
+          ...(parentId ? { parentId } : {}),
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Version: this.apiVersion,
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
           },
         },
       ),
@@ -138,14 +181,15 @@ class GhlService {
   }
 
   /**
-   * Ensure the Telegram custom fields exist on this location so values we send on the
-   * contact actually persist (GHL silently drops values for undefined fields). Idempotent
-   * and best-effort — never throws; a failure here must not block connect.
+   * Ensure the "Telegram Message Connector" folder and the 7 Telegram custom fields exist
+   * on this location, so values we send on the contact actually persist (GHL silently
+   * drops values for undefined fields). Idempotent and best-effort — never throws.
    *
-   * GHL derives the fieldKey from the name as `contact.<snake_case_name>`. We name them so
-   * the resulting keys match what contact-mapping writes (telegram_username, etc.).
+   * Returns a { <key>: <fieldId> } map so contact create/update can set values by field
+   * ID (more reliable than key). GHL derives the key from the name as contact.<snake>.
    */
   async ensureTelegramCustomFields(locationId) {
+    const FOLDER_NAME = 'Telegram Message Connector';
     const WANT = [
       { key: 'telegram_username', name: 'Telegram Username' },
       { key: 'telegram_chat_id', name: 'Telegram Chat ID' },
@@ -155,15 +199,33 @@ class GhlService {
       { key: 'telegram_first_seen', name: 'Telegram First Seen' },
       { key: 'telegram_last_message_at', name: 'Telegram Last Message At' },
     ];
+    const idMap = {};
     try {
-      const existing = await this.listCustomFields(locationId);
-      const have = new Set(
-        existing.map((f) => (f.fieldKey || '').replace(/^contact\./, '')),
-      );
-      for (const f of WANT) {
-        if (have.has(f.key)) continue;
+      const { fields, folders } = await this.listCustomFields(locationId);
+
+      // Map existing fields by their key (strip the contact. prefix) → id.
+      const byKey = {};
+      for (const f of fields) {
+        const k = (f.fieldKey || '').replace(/^contact\./, '');
+        if (k) byKey[k] = f.id;
+      }
+
+      // Folder: reuse if present, else create.
+      let folderId = folders.find((f) => (f.name || '').trim().toLowerCase() === FOLDER_NAME.toLowerCase())?.id;
+      if (!folderId) {
         try {
-          await this.createCustomField(locationId, { name: f.name });
+          folderId = await this.createCustomFieldFolder(locationId, FOLDER_NAME);
+          console.log(`[GHL] Created custom field folder "${FOLDER_NAME}" for ${locationId}`);
+        } catch (err) {
+          console.warn(`[GHL] Could not create folder for ${locationId} (fields will be ungrouped): ${err.response?.data?.message || err.message}`);
+        }
+      }
+
+      for (const f of WANT) {
+        if (byKey[f.key]) { idMap[f.key] = byKey[f.key]; continue; }
+        try {
+          const created = await this.createCustomField(locationId, { name: f.name, parentId: folderId });
+          if (created?.id) idMap[f.key] = created.id;
           console.log(`[GHL] Created custom field "${f.name}" for ${locationId}`);
         } catch (err) {
           console.warn(`[GHL] Could not create custom field "${f.name}" for ${locationId}: ${err.response?.data?.message || err.message}`);
@@ -172,6 +234,9 @@ class GhlService {
     } catch (err) {
       console.warn(`[GHL] ensureTelegramCustomFields skipped for ${locationId}: ${err.response?.data?.message || err.message}`);
     }
+    // Cache for later contact create/update (set values by field ID).
+    if (Object.keys(idMap).length) this._tgFieldIds.set(locationId, idMap);
+    return idMap;
   }
 
   // Fetch a single contact (to check which fields are already set). Returns null on error.

@@ -35,10 +35,10 @@ class ContactMappingService {
 
       if (usernameChanged || staleBeyondADay) {
         try {
-          const customFields = [
-            { key: 'telegram_last_message_at', field_value: new Date().toISOString() },
-          ];
-          if (usernameChanged) customFields.push({ key: 'telegram_username', field_value: newUsername });
+          const idMap = await this.ghlService.getTelegramFieldIds(locationId).catch(() => ({}));
+          const field = (key, field_value) => (idMap[key] ? { id: idMap[key], field_value } : { key, field_value });
+          const customFields = [field('telegram_last_message_at', new Date().toISOString())];
+          if (usernameChanged) customFields.push(field('telegram_username', newUsername));
 
           await this.ghlService.updateContact(locationId, existing.ghlContactId, { customFields });
           await ContactMapping.updateOne(
@@ -61,24 +61,39 @@ class ContactMappingService {
       `Creating new GHL contact for Telegram user: ${telegramUser.first_name} (chat: ${chatId})`,
     );
 
+    // Resolve the Telegram custom-field IDs (ensures the folder+fields exist; cached).
+    // Setting values by field ID is more reliable than by key.
+    const now = new Date().toISOString();
+    const values = {
+      telegram_username: telegramUser.username || '',
+      telegram_chat_id: String(chatId),
+      telegram_user_id: telegramUser.id != null ? String(telegramUser.id) : '',
+      telegram_connection: source, // 'bot' or 'phone'
+      telegram_bot: connectionId || '',
+      telegram_first_seen: now,
+      telegram_last_message_at: now,
+    };
+    let customFields = [];
+    try {
+      const idMap = await this.ghlService.getTelegramFieldIds(locationId);
+      customFields = Object.entries(values)
+        .filter(([key]) => idMap[key])
+        .map(([key, field_value]) => ({ id: idMap[key], field_value }));
+    } catch (err) {
+      console.warn(`[ContactMapping] could not resolve custom field ids for ${locationId}: ${err.message}`);
+    }
+    // Fallback to key-based if ids couldn't be resolved (still uses field_value shape).
+    if (customFields.length === 0) {
+      customFields = Object.entries(values).map(([key, field_value]) => ({ key, field_value }));
+    }
+
     const contact = await this.ghlService.createContact(
       locationId,
       telegramUser.first_name,
       telegramUser.last_name,
       {
         tags: ['telegram', 'telesync'],
-        // GHL v2 contacts API expects customFields as { key, field_value }. The old
-        // { key, value } shape is silently ignored (fields never save). Keep this in
-        // sync with updateContact, which also uses field_value.
-        customFields: [
-          { key: 'telegram_username', field_value: telegramUser.username || '' },
-          { key: 'telegram_chat_id', field_value: String(chatId) },
-          { key: 'telegram_user_id', field_value: telegramUser.id != null ? String(telegramUser.id) : '' },
-          { key: 'telegram_connection', field_value: source }, // 'bot' or 'phone'
-          { key: 'telegram_bot', field_value: connectionId || '' },
-          { key: 'telegram_first_seen', field_value: new Date().toISOString() },
-          { key: 'telegram_last_message_at', field_value: new Date().toISOString() },
-        ],
+        customFields,
       },
     );
 
