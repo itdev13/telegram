@@ -174,6 +174,21 @@ class GhlService {
     }
   }
 
+  // Fetch a single contact (to check which fields are already set). Returns null on error.
+  async getContact(locationId, contactId) {
+    try {
+      const res = await this._apiRequest(locationId, (token) =>
+        axios.get(`${this.apiBase}/contacts/${contactId}`, {
+          headers: { Authorization: `Bearer ${token}`, Version: this.apiVersion },
+        }),
+      );
+      return res.data.contact || null;
+    } catch (err) {
+      console.warn(`[GHL] getContact failed for ${contactId} in ${locationId}: ${err.message}`);
+      return null;
+    }
+  }
+
   async searchContactByCustomField(locationId, fieldKey, value) {
     try {
       const res = await this._apiRequest(locationId, (token) =>

@@ -141,6 +141,32 @@ class ContactMappingService {
     }
   }
 
+  /**
+   * A contact typed a phone/email into the chat. Fill those onto the GHL contact, but
+   * ONLY the fields that are currently empty — never overwrite a value a human set.
+   * Reads the contact first to check emptiness. Best-effort; never throws.
+   * Returns true if anything was written.
+   */
+  async fillContactInfoIfEmpty(locationId, ghlContactId, { phone, email }) {
+    if (!phone && !email) return false;
+    try {
+      const contact = await this.ghlService.getContact(locationId, ghlContactId);
+      if (!contact) return false;
+
+      const updates = {};
+      if (phone && !contact.phone) updates.phone = phone;
+      if (email && !contact.email) updates.email = email;
+      if (Object.keys(updates).length === 0) return false;
+
+      await this.ghlService.updateContact(locationId, ghlContactId, updates);
+      console.log(`[Lead] Filled ${Object.keys(updates).join('+')} from message text for contact ${ghlContactId} (${locationId})`);
+      return true;
+    } catch (err) {
+      console.warn(`[Lead] fillContactInfoIfEmpty failed for ${ghlContactId} (continuing): ${err.message}`);
+      return false;
+    }
+  }
+
   async getTelegramChatId(locationId, ghlContactId) {
     const mapping = await ContactMapping.findOne({
       locationId,

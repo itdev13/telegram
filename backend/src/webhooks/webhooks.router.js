@@ -12,6 +12,7 @@ const { ghlSignatureGuard, GHL_WEBHOOK_VERIFY_MODE } = require('./ghl-signature'
 const path = require('path');
 const { persistAttachment, mediaCategory, extFromMime } = require('../media/media-store');
 const { describeSpecialContent } = require('./special-content');
+const { extractContactInfo } = require('../utils/contact-extract');
 const { TRIGGERS } = require('../workflows/trigger-keys');
 
 // Bot API refuses getFile for anything larger than 20 MB.
@@ -198,6 +199,17 @@ function createWebhooksRouter(
           }
         } catch (err) {
           console.warn(`[Lead] Could not process shared phone for ${ghlContactId} (continuing): ${err.message}`);
+        }
+      }
+
+      // Lead capture from typed text: if the message body contains a phone number or
+      // email, fill them onto the contact — but only fields that are empty (never
+      // overwrite). Cheap pre-check (has @ or a digit run) before any GHL read.
+      const rawText = message.text || message.caption || '';
+      if (rawText && (/@/.test(rawText) || /\d{6,}/.test(rawText.replace(/[^\d]/g, '')))) {
+        const info = extractContactInfo(rawText, { defaultCountryCode: process.env.DEFAULT_PHONE_COUNTRY_CODE });
+        if (info.phone || info.email) {
+          await contactMappingService.fillContactInfoIfEmpty(locationId, sharedPhoneContactId, info);
         }
       }
 

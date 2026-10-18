@@ -6,6 +6,7 @@ const PhoneAuthSession = require('../schemas/phone-auth-session.schema');
 const PendingUpdate = require('../schemas/pending-update.schema');
 const { MessageLog, MessageDirection, MessageStatus } = require('../schemas/message-log.schema');
 const { persistAttachment, mediaCategory, extFromMime } = require('../media/media-store');
+const { extractContactInfo } = require('../utils/contact-extract');
 const { TRIGGERS } = require('../workflows/trigger-keys');
 
 class GramJsService {
@@ -418,6 +419,16 @@ class GramJsService {
           }
         } catch (err) {
           console.warn(`[Lead] Could not process shared phone for ${ghlContactId} (continuing): ${err.message}`);
+        }
+      }
+
+      // Lead capture from typed text: phone/email in the message body → fill onto the
+      // contact (only empty fields, never overwrite). Cheap pre-check first.
+      const rawText = message.text || message.message || '';
+      if (rawText && (/@/.test(rawText) || /\d{6,}/.test(rawText.replace(/[^\d]/g, '')))) {
+        const info = extractContactInfo(rawText, { defaultCountryCode: process.env.DEFAULT_PHONE_COUNTRY_CODE });
+        if (info.phone || info.email) {
+          await this.contactMapping.fillContactInfoIfEmpty(locationId, sharedPhoneContactId, info);
         }
       }
 
