@@ -255,6 +255,50 @@ class GhlService {
     }
   }
 
+  /**
+   * Find an existing contact by email. Mirrors findContactByPhone. Returns the contact
+   * or null. Never throws.
+   */
+  async findContactByEmail(locationId, email) {
+    if (!email) return null;
+    const target = String(email).trim().toLowerCase();
+    try {
+      const res = await this._apiRequest(locationId, (token) =>
+        axios.post(
+          `${this.apiBase}/contacts/search`,
+          {
+            locationId,
+            pageLimit: 5,
+            filters: [{ field: 'email', operator: 'eq', value: target }],
+          },
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Version: this.apiVersion,
+              'Content-Type': 'application/json',
+            },
+          },
+        ),
+      );
+      const contacts = res.data.contacts || [];
+      return contacts.length > 0 ? contacts[0] : null;
+    } catch (err) {
+      try {
+        const res = await this._apiRequest(locationId, (token) =>
+          axios.get(`${this.apiBase}/contacts/`, {
+            params: { locationId, query: target, limit: 5 },
+            headers: { Authorization: `Bearer ${token}`, Version: this.apiVersion },
+          }),
+        );
+        const contacts = res.data.contacts || [];
+        return contacts.find((c) => String(c.email || '').toLowerCase() === target) || null;
+      } catch {
+        console.warn(`[GHL] findContactByEmail failed for ${locationId}: ${err.message}`);
+        return null;
+      }
+    }
+  }
+
   // ── Inbound Messages (Telegram → GHL) ──────────────────────
 
   async addInboundMessage(locationId, payload) {

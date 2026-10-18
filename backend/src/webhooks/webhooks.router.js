@@ -209,7 +209,9 @@ function createWebhooksRouter(
       if (rawText && (/@/.test(rawText) || /\d{6,}/.test(rawText.replace(/[^\d]/g, '')))) {
         const info = extractContactInfo(rawText, { defaultCountryCode: process.env.DEFAULT_PHONE_COUNTRY_CODE });
         if (info.phone || info.email) {
-          await contactMappingService.fillContactInfoIfEmpty(locationId, sharedPhoneContactId, info);
+          sharedPhoneContactId = await contactMappingService.matchAndLinkByContactInfo(
+            locationId, chatId, sharedPhoneContactId, info,
+          );
         }
       }
 

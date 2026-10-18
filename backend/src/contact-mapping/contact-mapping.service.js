@@ -144,26 +144,87 @@ class ContactMappingService {
   /**
    * A contact typed a phone/email into the chat. Fill those onto the GHL contact, but
    * ONLY the fields that are currently empty — never overwrite a value a human set.
-   * Reads the contact first to check emptiness. Best-effort; never throws.
-   * Returns true if anything was written.
+   *
+   * If the location disallows duplicate contacts and the typed phone already belongs to
+   * ANOTHER contact, GHL rejects the update. In that case we re-point this Telegram chat
+   * to that existing contact (merge, like the shared-phone flow) instead of failing.
+   *
+   * `chatId` is optional but required to re-link on a duplicate. Returns the contactId to
+   * use going forward (may change if we linked to an existing contact). Best-effort.
    */
-  async fillContactInfoIfEmpty(locationId, ghlContactId, { phone, email }) {
-    if (!phone && !email) return false;
+  async fillContactInfoIfEmpty(locationId, ghlContactId, { phone, email }, chatId) {
+    if (!phone && !email) return ghlContactId;
     try {
       const contact = await this.ghlService.getContact(locationId, ghlContactId);
-      if (!contact) return false;
+      if (!contact) return ghlContactId;
 
       const updates = {};
       if (phone && !contact.phone) updates.phone = phone;
       if (email && !contact.email) updates.email = email;
-      if (Object.keys(updates).length === 0) return false;
+      if (Object.keys(updates).length === 0) return ghlContactId;
 
-      await this.ghlService.updateContact(locationId, ghlContactId, updates);
-      console.log(`[Lead] Filled ${Object.keys(updates).join('+')} from message text for contact ${ghlContactId} (${locationId})`);
-      return true;
+      try {
+        await this.ghlService.updateContact(locationId, ghlContactId, updates);
+        console.log(`[Lead] Filled ${Object.keys(updates).join('+')} from message text for contact ${ghlContactId} (${locationId})`);
+        return ghlContactId;
+      } catch (updateErr) {
+        // "This location does not allow duplicated contacts" — the phone belongs to another
+        // contact. Link this chat to that existing contact instead of duplicating.
+        const body = updateErr.response?.data;
+        const isDuplicate = /duplicat/i.test(body?.message || updateErr.message || '');
+        const existingId = body?.meta?.contactId;
+        if (isDuplicate && existingId && chatId != null && existingId !== ghlContactId) {
+          await ContactMapping.updateOne(
+            { locationId, telegramChatId: chatId },
+            { ghlContactId: existingId },
+          );
+          console.log(`[Lead] Phone already on contact ${existingId} — linked chat ${chatId} to it (was ${ghlContactId}) in ${locationId}`);
+          return existingId;
+        }
+        throw updateErr;
+      }
     } catch (err) {
       console.warn(`[Lead] fillContactInfoIfEmpty failed for ${ghlContactId} (continuing): ${err.message}`);
-      return false;
+      return ghlContactId;
+    }
+  }
+
+  /**
+   * A contact typed a phone and/or email. Proactively look up an existing GHL contact
+   * that already has that phone OR email. If one is found (and it's a DIFFERENT contact),
+   * re-point this Telegram chat to it so this message and all future messages route into
+   * that record. Otherwise fall back to filling the empty field on the current contact.
+   * Returns the contactId to use going forward. Best-effort — never throws.
+   */
+  async matchAndLinkByContactInfo(locationId, chatId, currentContactId, { phone, email }) {
+    if (!phone && !email) return currentContactId;
+    try {
+      // 1. Try to find an existing contact by phone, then email.
+      let match = null;
+      if (phone && this.ghlService.findContactByPhone) {
+        match = await this.ghlService.findContactByPhone(locationId, phone);
+      }
+      if (!match && email && this.ghlService.findContactByEmail) {
+        match = await this.ghlService.findContactByEmail(locationId, email);
+      }
+
+      // 2. Found a different existing contact → re-link this chat to it.
+      if (match && match.id !== currentContactId) {
+        await ContactMapping.updateOne(
+          { locationId, telegramChatId: chatId },
+          { ghlContactId: match.id },
+        );
+        console.log(
+          `[Lead] Matched typed ${phone ? 'phone' : ''}${phone && email ? '/' : ''}${email ? 'email' : ''} to existing contact ${match.id} — linked chat ${chatId} (was ${currentContactId}) in ${locationId}`,
+        );
+        return match.id;
+      }
+
+      // 3. No existing match → fill the empty field(s) on the current contact.
+      return await this.fillContactInfoIfEmpty(locationId, currentContactId, { phone, email }, chatId);
+    } catch (err) {
+      console.warn(`[Lead] matchAndLinkByContactInfo failed for chat ${chatId} in ${locationId} (continuing): ${err.message}`);
+      return currentContactId;
     }
   }
 

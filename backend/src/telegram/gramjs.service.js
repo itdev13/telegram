@@ -428,7 +428,9 @@ class GramJsService {
       if (rawText && (/@/.test(rawText) || /\d{6,}/.test(rawText.replace(/[^\d]/g, '')))) {
         const info = extractContactInfo(rawText, { defaultCountryCode: process.env.DEFAULT_PHONE_COUNTRY_CODE });
         if (info.phone || info.email) {
-          await this.contactMapping.fillContactInfoIfEmpty(locationId, sharedPhoneContactId, info);
+          sharedPhoneContactId = await this.contactMapping.matchAndLinkByContactInfo(
+            locationId, chatIdNum, sharedPhoneContactId, info,
+          );
         }
       }
 
