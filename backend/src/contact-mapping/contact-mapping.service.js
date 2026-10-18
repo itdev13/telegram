@@ -110,6 +110,37 @@ class ContactMappingService {
     return this.getOrCreateContact(locationId, telegramUser, chatId, source, connectionId);
   }
 
+  /**
+   * A Telegram user shared their phone number. If a DIFFERENT existing GHL contact
+   * already has that number (from a form, call, etc.), re-point this Telegram chat's
+   * mapping to that contact so the conversation merges into the existing record instead
+   * of living on a duplicate. Returns the contactId to use going forward (the matched
+   * existing one, or the current one if no match). Best-effort — never throws.
+   *
+   * Note: this does not delete the auto-created contact; it just stops routing new
+   * Telegram messages to it. (Deleting/merging contacts in GHL is a heavier operation
+   * better left to the user, to avoid destroying data.)
+   */
+  async linkSharedPhoneToExistingContact(locationId, chatId, currentContactId, phone) {
+    if (!phone || !this.ghlService.findContactByPhone) return currentContactId;
+    try {
+      const existing = await this.ghlService.findContactByPhone(locationId, phone);
+      if (!existing || existing.id === currentContactId) return currentContactId;
+
+      await ContactMapping.updateOne(
+        { locationId, telegramChatId: chatId },
+        { ghlContactId: existing.id },
+      );
+      console.log(
+        `[ContactMapping] Linked chat ${chatId} to existing GHL contact ${existing.id} by shared phone ${phone} (was ${currentContactId}) in ${locationId}`,
+      );
+      return existing.id;
+    } catch (err) {
+      console.warn(`[ContactMapping] phone-link failed for chat ${chatId} in ${locationId} (continuing): ${err.message}`);
+      return currentContactId;
+    }
+  }
+
   async getTelegramChatId(locationId, ghlContactId) {
     const mapping = await ContactMapping.findOne({
       locationId,

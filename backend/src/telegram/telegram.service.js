@@ -98,6 +98,28 @@ class TelegramService {
     return res.result.message_id;
   }
 
+  /**
+   * Upload a file to Telegram from raw bytes (multipart), instead of handing Telegram a
+   * URL and hoping it can fetch it. Needed for GHL-hosted attachments on private/internal
+   * URLs that Telegram's servers can't reach ("failed to get HTTP URL content").
+   * `method` is sendPhoto/sendDocument/sendAudio/sendVoice; `field` is the matching file
+   * field (photo/document/audio/voice).
+   */
+  async sendFileBuffer(botToken, chatId, { method, field, buffer, filename, mimeType, caption }) {
+    const form = new FormData();
+    form.append('chat_id', String(chatId));
+    if (caption) form.append('caption', caption);
+    form.append(field, new Blob([buffer], { type: mimeType || 'application/octet-stream' }), filename || 'file');
+
+    const res = await axios.post(`${TELEGRAM_API}/bot${botToken}/${method}`, form);
+    if (!res.data.ok) {
+      const err = new Error(`Telegram ${method} failed: ${res.data.description}`);
+      err.response = { status: 400, data: res.data };
+      throw err;
+    }
+    return res.data.result.message_id;
+  }
+
   // ── Advanced Send Methods ─────────────────────────────────
 
   async sendMessageWithButtons(botToken, chatId, text, inlineKeyboard) {

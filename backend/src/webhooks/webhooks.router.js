@@ -1,4 +1,5 @@
 const { Router } = require('express');
+const axios = require('axios');
 const Installation = require('../schemas/installation.schema');
 const { MessageLog, MessageDirection, MessageStatus } = require('../schemas/message-log.schema');
 const ArchivedToken = require('../schemas/archived-token.schema');
@@ -176,17 +177,27 @@ function createWebhooksRouter(
       }
 
       // Lead capture: if the contact shared THEIR OWN phone number (Telegram sets
-      // contact.user_id === the sender's id for "share my contact"), save it to the GHL
-      // contact's phone field so the business can call/SMS from GHL. Best-effort.
+      // contact.user_id === the sender's id for "share my contact"):
+      //  1. If an existing GHL contact already has that number, re-point this Telegram
+      //     chat to it so the conversation merges into the existing record (no duplicate).
+      //  2. Otherwise save the number onto the auto-created contact so the business can
+      //     call/SMS from GHL. Best-effort — never blocks the message.
+      let sharedPhoneContactId = ghlContactId;
       if (message.contact?.phone_number && String(message.contact.user_id) === String(telegramUser?.id)) {
         const phone = message.contact.phone_number.startsWith('+')
           ? message.contact.phone_number
           : `+${message.contact.phone_number}`;
         try {
-          await ghlService.updateContact(locationId, ghlContactId, { phone });
-          console.log(`[Lead] Saved shared phone ${phone} to contact ${ghlContactId} (${locationId})`);
+          sharedPhoneContactId = await contactMappingService.linkSharedPhoneToExistingContact(
+            locationId, chatId, ghlContactId, phone,
+          );
+          if (sharedPhoneContactId === ghlContactId) {
+            // No existing match — save the number onto this contact.
+            await ghlService.updateContact(locationId, ghlContactId, { phone });
+            console.log(`[Lead] Saved shared phone ${phone} to contact ${ghlContactId} (${locationId})`);
+          }
         } catch (err) {
-          console.warn(`[Lead] Could not save shared phone for ${ghlContactId} (continuing): ${err.message}`);
+          console.warn(`[Lead] Could not process shared phone for ${ghlContactId} (continuing): ${err.message}`);
         }
       }
 
@@ -235,8 +246,9 @@ function createWebhooksRouter(
       }
 
       // Step 7: Push to GHL Conversations. If the GHL contact was deleted, recreate
-      // it once and retry instead of failing every message forever.
-      let activeContactId = ghlContactId;
+      // it once and retry instead of failing every message forever. Use the phone-linked
+      // contact when a shared number merged this chat into an existing record.
+      let activeContactId = sharedPhoneContactId;
       let result;
       try {
         result = await ghlService.addInboundMessage(locationId, {
@@ -503,15 +515,53 @@ function createWebhooksRouter(
   // OUTBOUND: GHL → Telegram
   // ═══════════════════════════════════════════════════════════
 
+  /**
+   * Send a GHL-hosted attachment to Telegram via the BOT. We download the bytes ourselves
+   * and upload them (multipart) rather than passing Telegram the GHL URL — GHL's asset
+   * URLs are often on internal/private hosts Telegram can't fetch ("failed to get HTTP URL
+   * content"). Picks the right method by type so audio plays as a voice/audio bubble.
+   * Falls back to URL-passing if the download fails.
+   */
+  async function sendBotAttachment(botToken, chatId, url) {
+    const lower = (url || '').toLowerCase();
+    const isImage = /\.(jpg|jpeg|png|gif|webp)(\?|$)/.test(lower);
+    const isVoice = /\.(ogg|oga|opus)(\?|$)/.test(lower);
+    const isAudio = /\.(mp3|m4a|wav|aac|flac)(\?|$)/.test(lower);
+
+    try {
+      const resp = await axios.get(url, { responseType: 'arraybuffer', timeout: 20000 });
+      const buffer = Buffer.from(resp.data);
+      const mimeType = resp.headers['content-type'] || undefined;
+      const filename = path.basename((url.split('?')[0])) || 'file';
+
+      let method = 'sendDocument', field = 'document';
+      if (isImage) { method = 'sendPhoto'; field = 'photo'; }
+      else if (isVoice) { method = 'sendVoice'; field = 'voice'; }
+      else if (isAudio) { method = 'sendAudio'; field = 'audio'; }
+
+      return await telegramService.sendFileBuffer(botToken, chatId, {
+        method, field, buffer, filename, mimeType,
+      });
+    } catch (err) {
+      // Fallback: let Telegram try to fetch the URL directly (works for public URLs).
+      console.warn(`[Outbound] buffer upload failed (${err.message}), falling back to URL send for ${url}`);
+      if (isImage) return telegramService.sendPhoto(botToken, chatId, url);
+      return telegramService.sendDocument(botToken, chatId, url);
+    }
+  }
+
   router.post('/ghl-outbound', ghlSignatureGuard, async (req, res) => {
     const { locationId, contactId, messageId, message, attachments, replyToAltId } = req.body;
 
     console.log(`Outbound GHL message ${messageId} for location ${locationId}`);
 
+    // Declared out here (not inside try) so the catch block can reference it when a
+    // send fails — otherwise the catch itself throws ReferenceError and the real error
+    // is lost.
+    let telegramChatId = null;
+
     try {
       // Step 1: Resolve the Telegram chat ID
-      let telegramChatId = null;
-
       if (replyToAltId) {
         telegramChatId = Number(replyToAltId);
       } else {
@@ -623,20 +673,7 @@ function createWebhooksRouter(
 
         if (attachments && attachments.length > 0) {
           for (const attachmentUrl of attachments) {
-            const isImage = /\.(jpg|jpeg|png|gif|webp)(\?|$)/i.test(attachmentUrl);
-            if (isImage) {
-              telegramMessageId = await telegramService.sendPhoto(
-                botToken,
-                telegramChatId,
-                attachmentUrl,
-              );
-            } else {
-              telegramMessageId = await telegramService.sendDocument(
-                botToken,
-                telegramChatId,
-                attachmentUrl,
-              );
-            }
+            telegramMessageId = await sendBotAttachment(botToken, telegramChatId, attachmentUrl);
           }
         }
       }
@@ -707,7 +744,7 @@ function createWebhooksRouter(
       await MessageLog.create({
         locationId,
         direction: MessageDirection.OUTBOUND,
-        telegramChatId: replyToAltId ? Number(replyToAltId) : 0,
+        telegramChatId: telegramChatId || (replyToAltId ? Number(replyToAltId) : 0),
         ghlMessageId: messageId,
         status: MessageStatus.FAILED,
         errorMessage: error.message || 'Unknown error',

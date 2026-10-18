@@ -193,6 +193,53 @@ class GhlService {
     }
   }
 
+  /**
+   * Find an existing contact by phone number (E.164). Used to merge a Telegram user who
+   * shared their number into the contact that already exists in GHL (from a form, call,
+   * etc.) instead of creating a duplicate. Returns the contact or null. Never throws.
+   */
+  async findContactByPhone(locationId, phone) {
+    if (!phone) return null;
+    try {
+      const res = await this._apiRequest(locationId, (token) =>
+        axios.post(
+          `${this.apiBase}/contacts/search`,
+          {
+            locationId,
+            pageLimit: 5,
+            filters: [{ field: 'phone', operator: 'eq', value: phone }],
+          },
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Version: this.apiVersion,
+              'Content-Type': 'application/json',
+            },
+          },
+        ),
+      );
+      const contacts = res.data.contacts || [];
+      return contacts.length > 0 ? contacts[0] : null;
+    } catch (err) {
+      // Fall back to the simple query search if the filtered search endpoint isn't available.
+      try {
+        const res = await this._apiRequest(locationId, (token) =>
+          axios.get(`${this.apiBase}/contacts/`, {
+            params: { locationId, query: phone, limit: 5 },
+            headers: { Authorization: `Bearer ${token}`, Version: this.apiVersion },
+          }),
+        );
+        const contacts = res.data.contacts || [];
+        // Only accept an exact phone match (query search is fuzzy).
+        const norm = (p) => String(p || '').replace(/[^\d]/g, '');
+        return contacts.find((c) => norm(c.phone) === norm(phone)) || null;
+      } catch {
+        console.warn(`[GHL] findContactByPhone failed for ${locationId}: ${err.message}`);
+        return null;
+      }
+    }
+  }
+
   // ── Inbound Messages (Telegram → GHL) ──────────────────────
 
   async addInboundMessage(locationId, payload) {

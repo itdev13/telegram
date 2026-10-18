@@ -400,17 +400,24 @@ class GramJsService {
       }
 
       // Lead capture: if the contact shared THEIR OWN phone (MTProto sets contact.userId
-      // === sender id), save it to the GHL contact's phone field. Best-effort.
+      // === sender id): link this chat to an existing GHL contact with that number if one
+      // exists (merge, no duplicate), otherwise save the number onto this contact.
       const sharedContact = message.media?.className === 'MessageMediaContact' ? message.media : null;
+      let sharedPhoneContactId = ghlContactId;
       if (sharedContact?.phoneNumber && String(sharedContact.userId) === String(telegramUser?.id)) {
         const phone = String(sharedContact.phoneNumber).startsWith('+')
           ? sharedContact.phoneNumber
           : `+${sharedContact.phoneNumber}`;
         try {
-          await this.ghlService.updateContact(locationId, ghlContactId, { phone });
-          console.log(`[Lead] Saved shared phone ${phone} to contact ${ghlContactId} (${locationId})`);
+          sharedPhoneContactId = await this.contactMapping.linkSharedPhoneToExistingContact(
+            locationId, chatIdNum, ghlContactId, phone,
+          );
+          if (sharedPhoneContactId === ghlContactId) {
+            await this.ghlService.updateContact(locationId, ghlContactId, { phone });
+            console.log(`[Lead] Saved shared phone ${phone} to contact ${ghlContactId} (${locationId})`);
+          }
         } catch (err) {
-          console.warn(`[Lead] Could not save shared phone for ${ghlContactId} (continuing): ${err.message}`);
+          console.warn(`[Lead] Could not process shared phone for ${ghlContactId} (continuing): ${err.message}`);
         }
       }
 
@@ -444,8 +451,9 @@ class GramJsService {
       }
 
       // Step 8: Forward to GHL. If the GHL contact was deleted, recreate it once
-      // (drop stale mapping → new contact) and retry, instead of looping forever.
-      let activeContactId = ghlContactId;
+      // (drop stale mapping → new contact) and retry, instead of looping forever. Use the
+      // phone-linked contact when a shared number merged this chat into an existing record.
+      let activeContactId = sharedPhoneContactId;
       let result;
       try {
         result = await this.ghlService.addInboundMessage(locationId, {
