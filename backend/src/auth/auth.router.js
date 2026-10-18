@@ -176,6 +176,8 @@ function createAuthRouter(authService) {
       'charges.readonly',
       'charges.write',
       'locations.readonly',
+      'locations/customFields.readonly',
+      'locations/customFields.write',
       'oauth.readonly',
       'oauth.write',
       'marketplace-installer-details.readonly',
