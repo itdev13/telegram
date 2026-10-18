@@ -16,6 +16,10 @@ const ContactMappingSchema = new mongoose.Schema(
     // Last time we refreshed the Telegram custom fields on the GHL contact (username,
     // last_message_at). Throttles GHL writes to ~once/day instead of per message.
     ghlFieldsSyncedAt: { type: Date },
+    // True once the full Telegram field set has been written to the GHL contact. Lets an
+    // existing contact (created before the fields existed) get a one-time backfill of all
+    // empty Telegram fields on its next message.
+    ghlFieldsBackfilled: { type: Boolean },
   },
   { collection: 'contact_mappings', timestamps: { createdAt: true, updatedAt: false } },
 );

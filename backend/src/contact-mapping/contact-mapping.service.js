@@ -24,27 +24,65 @@ class ContactMappingService {
         }
       }
 
-      // Keep GHL fields fresh without an API call on EVERY message. We refresh at most
-      // once per day (or immediately when the username changes). last_message_at is
-      // updated in the same call so it's useful for re-engagement without per-message cost.
+      // Keep GHL fields fresh without an API call on EVERY message. Two cases:
+      //  (a) BACKFILL — this contact was created before the Telegram fields existed (they
+      //      show empty in GHL). Once per contact, fill every Telegram field that's still
+      //      empty: chat_id, user_id, connection, bot, first_seen, username, last_message.
+      //  (b) REFRESH — otherwise just refresh username (if changed) + last_message_at, at
+      //      most once/day, so there's no per-message cost.
       // Best-effort — never blocks the message.
       const newUsername = telegramUser?.username || '';
       const usernameChanged = newUsername && newUsername !== existing.telegramUsername;
       const lastSync = existing.ghlFieldsSyncedAt ? new Date(existing.ghlFieldsSyncedAt).getTime() : 0;
       const staleBeyondADay = Date.now() - lastSync > 24 * 60 * 60 * 1000;
+      const needsBackfill = !existing.ghlFieldsBackfilled;
 
-      if (usernameChanged || staleBeyondADay) {
+      if (needsBackfill || usernameChanged || staleBeyondADay) {
         try {
           const idMap = await this.ghlService.getTelegramFieldIds(locationId).catch(() => ({}));
           const field = (key, field_value) => (idMap[key] ? { id: idMap[key], field_value } : { key, field_value });
-          const customFields = [field('telegram_last_message_at', new Date().toISOString())];
-          if (usernameChanged) customFields.push(field('telegram_username', newUsername));
+          const now = new Date().toISOString();
+          const customFields = [];
 
-          await this.ghlService.updateContact(locationId, existing.ghlContactId, { customFields });
+          if (needsBackfill) {
+            // Read the GHL contact once and fill only the Telegram fields that are empty,
+            // so we never clobber anything a human edited.
+            const contact = await this.ghlService.getContact(locationId, existing.ghlContactId);
+            const cfByKey = {};
+            for (const cf of (contact?.customFields || [])) {
+              // GHL returns either id or a contact.<key>; index by both so we can check emptiness.
+              if (cf.id) cfByKey[cf.id] = cf.value ?? cf.fieldValue;
+            }
+            const isEmpty = (key) => {
+              const id = idMap[key];
+              const v = id ? cfByKey[id] : undefined;
+              return v == null || v === '';
+            };
+            const want = {
+              telegram_username: newUsername,
+              telegram_chat_id: String(chatId),
+              telegram_user_id: telegramUser?.id != null ? String(telegramUser.id) : '',
+              telegram_connection: source,
+              telegram_bot: connectionId || '',
+              telegram_first_seen: existing.createdAt ? new Date(existing.createdAt).toISOString() : now,
+              telegram_last_message_at: now,
+            };
+            for (const [key, val] of Object.entries(want)) {
+              if (val !== '' && isEmpty(key)) customFields.push(field(key, val));
+            }
+          } else {
+            customFields.push(field('telegram_last_message_at', now));
+            if (usernameChanged) customFields.push(field('telegram_username', newUsername));
+          }
+
+          if (customFields.length) {
+            await this.ghlService.updateContact(locationId, existing.ghlContactId, { customFields });
+          }
           await ContactMapping.updateOne(
             { _id: existing._id },
             {
               ghlFieldsSyncedAt: new Date(),
+              ...(needsBackfill ? { ghlFieldsBackfilled: true } : {}),
               ...(usernameChanged ? { telegramUsername: newUsername } : {}),
             },
           );
@@ -108,6 +146,9 @@ class ContactMappingService {
       telegramFirstName: telegramUser.first_name,
       source,
       connectionId,
+      // New contacts get the full field set at create time — no backfill needed.
+      ghlFieldsBackfilled: customFields.length > 0,
+      ghlFieldsSyncedAt: new Date(),
     });
 
     console.log(`Contact mapping created: chat ${chatId} → GHL contact ${contact.id}`);
