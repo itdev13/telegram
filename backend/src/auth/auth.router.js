@@ -166,6 +166,9 @@ function createAuthRouter(authService) {
     const clientId = process.env.GHL_CLIENT_ID;
     const redirectUri = process.env.GHL_REDIRECT_URI;
 
+    // Keep this list in sync with the scopes enabled in the GHL Marketplace app config —
+    // GHL only grants what's enabled there. customFields.* is required to create/write the
+    // Telegram contact fields; customValues.* and workflows.readonly are already granted.
     const scopes = [
       'conversations.readonly',
       'conversations.write',
@@ -178,6 +181,8 @@ function createAuthRouter(authService) {
       'locations.readonly',
       'locations/customFields.readonly',
       'locations/customFields.write',
+      'locations/customValues.readonly',
+      'locations/customValues.write',
       'oauth.readonly',
       'oauth.write',
       'marketplace-installer-details.readonly',
