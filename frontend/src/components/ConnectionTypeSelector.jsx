@@ -14,7 +14,7 @@ export default function ConnectionTypeSelector({ onSelectBot, onSelectPhone, sho
         {showBotOption && (
           <button
             onClick={onSelectBot}
-            className="group animate-fade-up relative flex flex-col items-start gap-4 p-6 bg-white rounded-2xl ring-1 ring-slate-200/70 shadow-[var(--shadow-card)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)] hover:ring-tg/30 transition-all text-left"
+            className="group relative flex flex-col items-start gap-4 p-6 bg-white rounded-2xl ring-1 ring-slate-200/70 shadow-[var(--shadow-card)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)] hover:ring-tg/30 transition-all text-left"
           >
             <div className="flex items-center justify-between w-full">
               <div className="w-11 h-11 rounded-xl bg-gradient-to-r from-tg to-tg-dark text-white flex items-center justify-center shadow-[var(--shadow-glow-tg)]">
@@ -39,7 +39,7 @@ export default function ConnectionTypeSelector({ onSelectBot, onSelectPhone, sho
         {showPhoneOption && (
           <button
             onClick={onSelectPhone}
-            className="group animate-fade-up relative flex flex-col items-start gap-4 p-6 bg-white rounded-2xl ring-1 ring-slate-200/70 shadow-[var(--shadow-card)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)] hover:ring-tg/30 transition-all text-left"
+            className="group relative flex flex-col items-start gap-4 p-6 bg-white rounded-2xl ring-1 ring-slate-200/70 shadow-[var(--shadow-card)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)] hover:ring-tg/30 transition-all text-left"
           >
             <div className="flex items-center justify-between w-full">
               <div className="w-11 h-11 rounded-xl bg-tg-light text-tg flex items-center justify-center ring-1 ring-tg/15 group-hover:bg-tg group-hover:text-white transition-colors">
