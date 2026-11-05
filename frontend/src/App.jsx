@@ -8,6 +8,7 @@ import BotSetupCard from './components/BotSetupCard';
 import PhoneSetupCard from './components/PhoneSetupCard';
 import WalletBanner from './components/WalletBanner';
 import CrossPromoBanner from './components/CrossPromoBanner';
+import UnlimitedUpgradeBanner from './components/UnlimitedUpgradeBanner';
 import { Loader, AlertCircle } from './components/Icons';
 
 export default function App() {
@@ -78,6 +79,7 @@ export default function App() {
     return (
       <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
         <Header botConnected={!!botInfo} phoneConnected={!!phoneInfo} />
+        <UnlimitedUpgradeBanner />
         <WalletBanner user={user} ssoPayload={ssoPayload} />
         {phoneExpired && !phoneInfo && (
           <div className="mb-6 flex gap-3 p-5 bg-amber-50 border border-amber-200 rounded-xl">
@@ -122,6 +124,7 @@ export default function App() {
   return (
     <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
       <Header botConnected={false} phoneConnected={false} />
+      <UnlimitedUpgradeBanner />
 
       {phoneExpired && !setupType && (
         <div className="mb-6 flex gap-3 p-5 bg-amber-50 border border-amber-200 rounded-xl">
