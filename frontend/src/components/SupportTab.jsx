@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 
 const CALENDAR_URL = 'https://calendar.app.google/gaZfdYSQZfSj6uMg9';
+const WHATSAPP_URL = 'https://chat.whatsapp.com/Go5WODTAXAf2ZeCfpBI6bG?s=cl&p=a&iam=2';
 
 export default function SupportTab({ user, ssoPayload }) {
   const [formData, setFormData] = useState({
@@ -128,40 +129,40 @@ export default function SupportTab({ user, ssoPayload }) {
   const isValid = formData.email && formData.subject && formData.message && !emailError;
 
   return (
-    <div className="space-y-5 max-w-2xl mx-auto">
+    <div className="space-y-5 max-w-2xl mx-auto stagger">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="w-11 h-11 bg-gradient-to-br from-orange-500 to-red-600 rounded-xl flex items-center justify-center shadow-sm">
+      <div className="flex items-center gap-3 animate-fade-up">
+        <div className="w-11 h-11 bg-gradient-to-br from-tg to-tg-dark rounded-xl flex items-center justify-center shadow-[var(--shadow-glow-tg)]">
           <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z" />
           </svg>
         </div>
         <div>
-          <h2 className="text-lg font-bold text-gray-900">Support</h2>
-          <p className="text-xs text-gray-500">Need help? Send us a message and we'll get back to you</p>
+          <h2 className="text-lg font-bold tracking-[-0.01em] text-slate-900">Support</h2>
+          <p className="text-xs text-slate-500">Need help? Send us a message and we'll get back to you</p>
         </div>
       </div>
 
       {/* Form */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
+      <div className="bg-white ring-1 ring-slate-200/70 rounded-2xl p-6 shadow-[var(--shadow-card)] animate-fade-up">
         <div className="space-y-4">
           {/* Name */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
-              Your Name <span className="text-gray-400">(Optional)</span>
+            <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">
+              Your Name <span className="text-slate-400 font-normal">(Optional)</span>
             </label>
             <input
               type="text"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               placeholder="John Doe"
-              className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm focus:border-telegram focus:ring-1 focus:ring-telegram/20 focus:outline-none transition-colors"
+              className="w-full h-11 px-3.5 rounded-xl bg-white ring-1 ring-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-tg/40 focus:border-tg transition"
             />
           </div>
 
           {/* Email */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">
               Email Address <span className="text-red-500">*</span>
             </label>
             <input
@@ -174,14 +175,14 @@ export default function SupportTab({ user, ssoPayload }) {
                 }
               }}
               placeholder="your@email.com"
-              className={`w-full px-3.5 py-2.5 border rounded-lg text-sm focus:outline-none transition-colors ${
+              className={`w-full h-11 px-3.5 rounded-xl bg-white ring-1 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition ${
                 emailError
-                  ? 'border-red-400 focus:border-red-500 focus:ring-1 focus:ring-red-200'
-                  : 'border-gray-300 focus:border-telegram focus:ring-1 focus:ring-telegram/20'
+                  ? 'ring-red-300 focus:ring-red-400/40'
+                  : 'ring-slate-200 focus:ring-tg/40 focus:border-tg'
               }`}
             />
             {emailError && (
-              <div className="text-red-500 text-xs mt-1 flex items-center gap-1">
+              <div className="text-red-500 text-xs mt-1.5 flex items-center gap-1">
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
@@ -192,7 +193,7 @@ export default function SupportTab({ user, ssoPayload }) {
 
           {/* Subject */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">
               Subject <span className="text-red-500">*</span>
             </label>
             <input
@@ -200,13 +201,13 @@ export default function SupportTab({ user, ssoPayload }) {
               value={formData.subject}
               onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
               placeholder="What do you need help with?"
-              className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm focus:border-telegram focus:ring-1 focus:ring-telegram/20 focus:outline-none transition-colors"
+              className="w-full h-11 px-3.5 rounded-xl bg-white ring-1 ring-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-tg/40 focus:border-tg transition"
             />
           </div>
 
           {/* Message */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">
               Message <span className="text-red-500">*</span>
             </label>
             <textarea
@@ -214,18 +215,18 @@ export default function SupportTab({ user, ssoPayload }) {
               onChange={(e) => setFormData({ ...formData, message: e.target.value })}
               placeholder="Describe your issue or question in detail..."
               rows={5}
-              className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm focus:border-telegram focus:ring-1 focus:ring-telegram/20 focus:outline-none transition-colors resize-y"
+              className="w-full px-3.5 py-3 min-h-[120px] rounded-xl bg-white ring-1 ring-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-tg/40 focus:border-tg transition resize-y"
             />
           </div>
 
           {/* Image Upload */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
-              Attachments <span className="text-gray-400">(Optional — Max 5 images, 5MB each)</span>
+            <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">
+              Attachments <span className="text-slate-400 font-normal">(Optional — Max 5 images, 5MB each)</span>
             </label>
             <div className="flex flex-wrap gap-2.5 mb-2">
               {previews.map((preview, i) => (
-                <div key={i} className="relative w-20 h-20 rounded-lg border border-gray-200 overflow-hidden group">
+                <div key={i} className="relative w-20 h-20 rounded-xl ring-1 ring-slate-200 overflow-hidden group">
                   <img
                     src={preview}
                     alt={`Attachment ${i + 1}`}
@@ -243,10 +244,10 @@ export default function SupportTab({ user, ssoPayload }) {
               {fileList.length < 5 && (
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-20 h-20 rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center gap-0.5 hover:border-telegram hover:bg-sky-50 transition-colors cursor-pointer"
+                  className="w-20 h-20 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center gap-0.5 hover:border-tg hover:bg-tg-light transition cursor-pointer"
                 >
                   <span className="text-xl">📷</span>
-                  <span className="text-[10px] text-gray-500">Upload</span>
+                  <span className="text-[10px] text-slate-500">Upload</span>
                 </button>
               )}
             </div>

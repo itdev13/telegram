@@ -9,7 +9,7 @@ import PhoneSetupCard from './components/PhoneSetupCard';
 import WalletBanner from './components/WalletBanner';
 import CrossPromoBanner from './components/CrossPromoBanner';
 import UnlimitedUpgradeBanner from './components/UnlimitedUpgradeBanner';
-import { Loader, AlertCircle } from './components/Icons';
+import { Loader, AlertCircle, TelegramIcon } from './components/Icons';
 
 export default function App() {
   const { user, loading: ssoLoading, error: ssoError, ssoPayload } = useSso();
@@ -44,10 +44,14 @@ export default function App() {
   if (appState === 'loading') {
     return (
       <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
-        <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
-          <div className="w-12 h-12 flex items-center justify-center"><Loader /></div>
-          <p className="text-base font-medium text-gray-900">Connecting...</p>
-          <p className="text-sm text-gray-500">Verifying your session</p>
+        <div className="flex flex-col items-center justify-center min-h-[420px] gap-4 animate-fade-in">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#e8f6fd] to-[#d2ecfa] ring-1 ring-tg/15 shadow-[var(--shadow-glow-tg)] flex items-center justify-center">
+            <TelegramIcon size={32} />
+          </div>
+          <div className="flex items-center gap-2 text-slate-500">
+            <Loader /> <span className="text-sm font-medium">Connecting…</span>
+          </div>
+          <p className="text-[13px] text-slate-400">Verifying your session</p>
         </div>
       </div>
     );
@@ -57,14 +61,14 @@ export default function App() {
   if (appState === 'error') {
     return (
       <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
-        <div className="flex gap-3 p-6 bg-red-50 border border-red-200 rounded-xl">
-          <AlertCircle />
+        <div className="flex gap-3 p-6 bg-red-50 rounded-2xl ring-1 ring-red-200 shadow-[var(--shadow-card)] animate-fade-up">
+          <div className="shrink-0 mt-0.5 text-red-600"><AlertCircle /></div>
           <div>
-            <h3 className="text-[15px] font-semibold text-red-900 mb-1">Connection Error</h3>
+            <h3 className="text-[15px] font-bold text-red-900 mb-1">Connection Error</h3>
             <p className="text-sm text-red-700 mb-3">{errorMsg}</p>
             <button
               onClick={() => window.location.reload()}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+              className="px-4 py-2 text-sm font-semibold text-slate-700 bg-white ring-1 ring-slate-300 rounded-xl shadow-sm hover:bg-slate-50 transition-colors"
             >
               Refresh Page
             </button>
@@ -82,10 +86,10 @@ export default function App() {
         <UnlimitedUpgradeBanner />
         <WalletBanner user={user} ssoPayload={ssoPayload} />
         {phoneExpired && !phoneInfo && (
-          <div className="mb-6 flex gap-3 p-5 bg-amber-50 border border-amber-200 rounded-xl">
+          <div className="mb-6 flex gap-3 p-5 bg-amber-50 rounded-2xl ring-1 ring-amber-200 shadow-[var(--shadow-card)]">
             <div className="shrink-0 mt-0.5 text-amber-600"><AlertCircle /></div>
             <div className="flex-1">
-              <h3 className="text-[15px] font-semibold text-amber-900 mb-1">
+              <h3 className="text-[15px] font-bold text-amber-900 mb-1">
                 Action needed: reconnect your Telegram phone
               </h3>
               <p className="text-sm text-amber-700">
@@ -175,38 +179,43 @@ export default function App() {
 
       {/* How it works - shown when no setup type selected */}
       {!setupType && (
-        <div className="mt-8 space-y-6">
+        <div className="mt-8 space-y-5 animate-fade-up">
           {/* Messaging flow */}
-          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
-            <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Two-Way Messaging</h3>
-            <div className="flex items-start gap-3">
+          <div className="bg-white rounded-2xl p-6 ring-1 ring-slate-200/70 shadow-[var(--shadow-card)]">
+            <h3 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-5">Two-Way Messaging</h3>
+            <div className="flex items-start gap-2">
               {[
                 { emoji: '💬', label: 'Customer sends a message on Telegram' },
                 { emoji: '⚡', label: 'TeleSync syncs it to your inbox' },
                 { emoji: '👤', label: 'Your team replies from the inbox' },
                 { emoji: '✅', label: 'Customer gets the reply on Telegram' },
-              ].map((item, i) => (
-                <div key={i} className="flex-1 flex flex-col items-center text-center">
-                  <div className="text-2xl mb-2">{item.emoji}</div>
-                  <div className="text-xs text-gray-600 leading-snug">{item.label}</div>
+              ].map((item, i, arr) => (
+                <div key={i} className="flex-1 flex items-start">
+                  <div className="flex-1 flex flex-col items-center text-center">
+                    <div className="w-11 h-11 rounded-2xl bg-tg-light ring-1 ring-tg/10 flex items-center justify-center text-xl mb-2">{item.emoji}</div>
+                    <div className="text-xs text-slate-600 leading-snug">{item.label}</div>
+                  </div>
+                  {i < arr.length - 1 && (
+                    <svg className="w-4 h-4 text-slate-300 mt-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                  )}
                 </div>
               ))}
             </div>
           </div>
 
           {/* Workflow automations */}
-          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
-            <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Workflow Automations</h3>
-            <p className="text-sm text-gray-500 mb-4">
+          <div className="bg-white rounded-2xl p-6 ring-1 ring-slate-200/70 shadow-[var(--shadow-card)]">
+            <h3 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Workflow Automations</h3>
+            <p className="text-sm text-slate-500 mb-4">
               Build powerful automations with Telegram triggers and actions inside your workflows.
             </p>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="w-2 h-2 rounded-full bg-green-400" />
-                  <span className="text-xs font-semibold text-gray-900">12 Triggers</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div className="rounded-xl bg-slate-50/70 ring-1 ring-slate-100 p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  <span className="text-xs font-bold text-slate-900">12 Triggers</span>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {[
                     'New message received',
                     'New subscriber',
@@ -215,19 +224,19 @@ export default function App() {
                     'Contact replied after silence',
                     'Message delivery failed',
                   ].map((t, i) => (
-                    <div key={i} className="flex items-center gap-2 text-xs text-gray-600">
-                      <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
+                    <div key={i} className="flex items-center gap-2 text-xs text-slate-600">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                       {t}
                     </div>
                   ))}
                 </div>
               </div>
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="w-2 h-2 rounded-full bg-telegram" />
-                  <span className="text-xs font-semibold text-gray-900">13 Actions</span>
+              <div className="rounded-xl bg-slate-50/70 ring-1 ring-slate-100 p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="w-2 h-2 rounded-full bg-tg" />
+                  <span className="text-xs font-bold text-slate-900">13 Actions</span>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {[
                     'Send message, photo, or file',
                     'Send message with buttons',
@@ -236,8 +245,8 @@ export default function App() {
                     'React, pin, edit, delete',
                     'Generate invite links',
                   ].map((a, i) => (
-                    <div key={i} className="flex items-center gap-2 text-xs text-gray-600">
-                      <span className="w-1.5 h-1.5 rounded-full bg-telegram shrink-0" />
+                    <div key={i} className="flex items-center gap-2 text-xs text-slate-600">
+                      <span className="w-1.5 h-1.5 rounded-full bg-tg shrink-0" />
                       {a}
                     </div>
                   ))}
@@ -246,10 +255,10 @@ export default function App() {
             </div>
 
             {/* Pricing hint */}
-            <div className="mt-4 pt-4 border-t border-gray-100">
-              <div className="flex items-center gap-2 text-xs text-gray-500">
+            <div className="mt-5 pt-4 border-t border-slate-100">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                 <span>Pay-as-you-go pricing starting at</span>
-                <span className="font-semibold text-gray-900">$0.01/message</span>
+                <span className="font-bold text-slate-900">$0.01/message</span>
                 <span>— connect to view full pricing details.</span>
               </div>
             </div>

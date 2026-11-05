@@ -32,36 +32,41 @@ export default function BotConnectedCard({ botInfo, user, ssoPayload, onDisconne
 
   return (
     <>
-      <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
-        <div className="flex items-center gap-2.5 mb-4">
-          <CheckCircle />
-          <span className="font-semibold text-gray-900 text-[15px]">Telegram Bot</span>
-          <span className="ml-auto text-xs font-medium text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full">Active</span>
+      <div className="bg-white rounded-2xl p-6 ring-1 ring-slate-200/70 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] transition-shadow">
+        <div className="flex items-center gap-2.5 mb-5">
+          <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center ring-1 ring-emerald-100">
+            <CheckCircle />
+          </span>
+          <span className="font-bold text-slate-900 text-[15px]">Telegram Bot</span>
+          <span className="ml-auto inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200 px-2.5 py-1 rounded-full">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse-dot" />
+            Active
+          </span>
         </div>
 
         <div className="grid grid-cols-2 gap-3 mb-4">
-          <div className="bg-gray-50 rounded-lg p-3">
-            <div className="text-xs text-gray-500 mb-0.5">Username</div>
-            <div className="text-sm font-medium text-gray-900">@{botInfo.username}</div>
+          <div className="bg-slate-50 rounded-xl p-3.5 ring-1 ring-slate-100">
+            <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wide mb-1">Username</div>
+            <div className="text-sm font-semibold text-slate-900">@{botInfo.username}</div>
           </div>
-          <div className="bg-gray-50 rounded-lg p-3">
-            <div className="text-xs text-gray-500 mb-0.5">Bot ID</div>
-            <div className="text-sm font-medium text-gray-900">{botInfo.id}</div>
+          <div className="bg-slate-50 rounded-xl p-3.5 ring-1 ring-slate-100">
+            <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wide mb-1">Bot ID</div>
+            <div className="text-sm font-semibold text-slate-900 tabular-nums">{botInfo.id}</div>
           </div>
         </div>
 
-        <div className="flex items-start gap-2 p-3 bg-sky-50 rounded-lg text-sm text-sky-800 mb-4">
-          <TelegramIcon size={16} className="mt-0.5 shrink-0" />
+        <div className="flex items-start gap-2.5 p-3.5 bg-tg-light rounded-xl text-[13px] text-tg-dark mb-4 ring-1 ring-tg/10">
+          <TelegramIcon size={16} className="mt-0.5 shrink-0 text-tg" />
           <span>
             Messages sent to <strong>@{botInfo.username}</strong> on Telegram will appear in your Conversations tab.
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 items-center">
           <button
             onClick={handleTest}
             disabled={testResult === 'testing'}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-slate-700 bg-white ring-1 ring-slate-200 rounded-xl shadow-sm hover:border-tg hover:text-tg-dark transition disabled:opacity-60"
           >
             {testResult === 'testing' ? <><Loader /> Testing...</> :
              testResult === 'success' ? <><CheckCircle /> Webhook Active</> :
@@ -70,13 +75,13 @@ export default function BotConnectedCard({ botInfo, user, ssoPayload, onDisconne
           </button>
           <button
             onClick={() => window.open(`https://t.me/${botInfo.username}`, '_blank')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-gray-600 hover:text-gray-900 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-semibold text-slate-600 hover:text-slate-900 transition-colors"
           >
             Open in Telegram <ExternalLink />
           </button>
           <button
             onClick={() => setShowConfirm(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors ml-auto"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-red-600 bg-red-50 ring-1 ring-red-200 rounded-xl hover:bg-red-100 transition-colors ml-auto"
           >
             Disconnect
           </button>

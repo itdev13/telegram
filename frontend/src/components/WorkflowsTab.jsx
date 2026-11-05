@@ -34,23 +34,23 @@ export default function WorkflowsTab() {
     <div className="space-y-8">
       {/* Triggers */}
       <div>
-        <div className="flex items-center gap-2 mb-4">
-          <h3 className="text-sm font-bold text-gray-900">Triggers</h3>
-          <span className="text-xs font-semibold text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5">{TRIGGERS.length}</span>
-          <span className="h-px flex-1 bg-gradient-to-r from-gray-200 to-transparent" />
+        <div className="flex items-center gap-2.5 mb-4">
+          <h3 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Triggers</h3>
+          <span className="inline-flex items-center text-xs font-semibold text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200 rounded-full px-2 py-0.5">{TRIGGERS.length}</span>
+          <span className="h-px flex-1 bg-gradient-to-r from-slate-200 to-transparent" />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="stagger grid grid-cols-1 sm:grid-cols-2 gap-3">
           {TRIGGERS.map((t) => (
-            <div key={t.name} className="group flex items-start gap-3 bg-white border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md hover:border-green-200 transition-all">
-              <div className={`w-10 h-10 rounded-xl ${t.color} flex items-center justify-center text-lg shrink-0`}>
+            <div key={t.name} className="group animate-fade-up flex items-start gap-3 bg-white rounded-2xl p-4 ring-1 ring-slate-200/70 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] hover:ring-emerald-200 transition-all">
+              <div className={`w-10 h-10 rounded-xl ${t.color} ring-1 ring-slate-100 flex items-center justify-center text-lg shrink-0`}>
                 {t.icon}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-sm font-semibold text-gray-900 truncate">{t.name}</div>
-                  <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-green-500" />
+                  <div className="text-sm font-semibold text-slate-900 truncate">{t.name}</div>
+                  <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse-dot" />
                 </div>
-                <div className="text-xs text-gray-400 mt-0.5 leading-snug">{t.summary}</div>
+                <div className="text-xs text-slate-400 mt-0.5 leading-snug">{t.summary}</div>
               </div>
             </div>
           ))}
@@ -59,25 +59,25 @@ export default function WorkflowsTab() {
 
       {/* Actions */}
       <div>
-        <div className="flex items-center gap-2 mb-4">
-          <h3 className="text-sm font-bold text-gray-900">Actions</h3>
-          <span className="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-full px-2 py-0.5">{ACTIONS.length}</span>
-          <span className="h-px flex-1 bg-gradient-to-r from-gray-200 to-transparent" />
+        <div className="flex items-center gap-2.5 mb-4">
+          <h3 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</h3>
+          <span className="inline-flex items-center text-xs font-semibold text-tg-dark bg-tg-light ring-1 ring-tg/15 rounded-full px-2 py-0.5">{ACTIONS.length}</span>
+          <span className="h-px flex-1 bg-gradient-to-r from-slate-200 to-transparent" />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="stagger grid grid-cols-1 sm:grid-cols-2 gap-3">
           {ACTIONS.map((a) => (
-            <div key={a.name} className="group flex items-start gap-3 bg-white border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md hover:border-indigo-200 transition-all">
-              <div className={`w-10 h-10 rounded-xl ${a.color} flex items-center justify-center text-lg shrink-0`}>
+            <div key={a.name} className="group animate-fade-up flex items-start gap-3 bg-white rounded-2xl p-4 ring-1 ring-slate-200/70 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] hover:ring-tg/30 transition-all">
+              <div className={`w-10 h-10 rounded-xl ${a.color} ring-1 ring-slate-100 flex items-center justify-center text-lg shrink-0`}>
                 {a.icon}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-sm font-semibold text-gray-900 truncate">{a.name}</div>
-                  <span className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${a.price === 'Free' ? 'text-green-700 bg-green-50 border border-green-200' : 'text-gray-500 bg-gray-50 border border-gray-200'}`}>
+                  <div className="text-sm font-semibold text-slate-900 truncate">{a.name}</div>
+                  <span className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ring-1 ${a.price === 'Free' ? 'text-emerald-700 bg-emerald-50 ring-emerald-200' : 'text-slate-500 bg-slate-50 ring-slate-200'}`}>
                     {a.price}
                   </span>
                 </div>
-                <div className="text-xs text-gray-400 mt-0.5 leading-snug">{a.summary}</div>
+                <div className="text-xs text-slate-400 mt-0.5 leading-snug">{a.summary}</div>
               </div>
             </div>
           ))}

@@ -1,19 +1,19 @@
 export default function DisconnectModal({ title, message, onConfirm, onCancel }) {
   return (
-    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
-        <h3 className="text-base font-semibold text-gray-900 mb-2">{title}</h3>
-        <p className="text-sm text-gray-600 leading-relaxed mb-5">{message}</p>
+    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in">
+      <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl ring-1 ring-slate-200 animate-scale-in">
+        <h3 className="text-base font-bold text-slate-900 tracking-[-0.01em] mb-2">{title}</h3>
+        <p className="text-sm text-slate-600 leading-relaxed mb-5">{message}</p>
         <div className="flex justify-end gap-3">
           <button
             onClick={onCancel}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+            className="px-4 py-2 text-sm font-semibold text-slate-700 bg-white ring-1 ring-slate-200 rounded-xl shadow-sm hover:border-tg hover:text-tg-dark transition"
           >
             Cancel
           </button>
           <button
             onClick={onConfirm}
-            className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
+            className="px-4 py-2 text-sm font-semibold text-red-600 bg-red-50 ring-1 ring-red-200 rounded-xl hover:bg-red-100 transition"
           >
             Yes, Disconnect
           </button>
