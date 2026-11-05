@@ -1,6 +1,6 @@
 export default function DisconnectModal({ title, message, onConfirm, onCancel }) {
   return (
-    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in">
+    <div className="fixed inset-0 bg-white/40 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-fade-in">
       <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl ring-1 ring-slate-200 animate-scale-in">
         <h3 className="text-base font-bold text-slate-900 tracking-[-0.01em] mb-2">{title}</h3>
         <p className="text-sm text-slate-600 leading-relaxed mb-5">{message}</p>
