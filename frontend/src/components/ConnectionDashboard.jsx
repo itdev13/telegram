@@ -28,37 +28,14 @@ export default function ConnectionDashboard({
   const [activeTab, setActiveTab] = useState('connections');
   const [addingType, setAddingType] = useState(null); // null | 'bot' | 'phone'
 
-  // If adding a new connection, show the setup form
-  if (addingType === 'bot') {
-    return (
-      <BotSetupCard
-        user={user}
-        ssoPayload={ssoPayload}
-        onConnected={(bot) => { onBotConnected(bot); setAddingType(null); }}
-        onBack={() => setAddingType(null)}
-      />
-    );
-  }
-
-  if (addingType === 'phone') {
-    return (
-      <PhoneSetupCard
-        user={user}
-        ssoPayload={ssoPayload}
-        onConnected={(phone) => { onPhoneConnected(phone); setAddingType(null); }}
-        onBack={() => setAddingType(null)}
-      />
-    );
-  }
-
   return (
     <div className="space-y-5">
-      {/* Tab navigation */}
+      {/* Tab navigation — always visible, including while adding a connection. */}
       <div className="flex gap-1 p-1 bg-slate-100/80 rounded-xl ring-1 ring-slate-200/60">
         {TABS.map((tab) => (
           <button
             key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => { setActiveTab(tab.id); setAddingType(null); }}
             className={`flex-1 px-4 py-2 text-[13.5px] font-semibold rounded-lg transition-all ${
               activeTab === tab.id
                 ? 'bg-white text-slate-900 shadow-sm'
@@ -70,8 +47,26 @@ export default function ConnectionDashboard({
         ))}
       </div>
 
+      {/* Adding a connection renders inside the Connections tab, so the tab bar stays put. */}
+      {activeTab === 'connections' && addingType === 'bot' && (
+        <BotSetupCard
+          user={user}
+          ssoPayload={ssoPayload}
+          onConnected={(bot) => { onBotConnected(bot); setAddingType(null); }}
+          onBack={() => setAddingType(null)}
+        />
+      )}
+      {activeTab === 'connections' && addingType === 'phone' && (
+        <PhoneSetupCard
+          user={user}
+          ssoPayload={ssoPayload}
+          onConnected={(phone) => { onPhoneConnected(phone); setAddingType(null); }}
+          onBack={() => setAddingType(null)}
+        />
+      )}
+
       {/* Tab content */}
-      {activeTab === 'connections' && (
+      {activeTab === 'connections' && !addingType && (
         <div key="connections" className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start animate-fade-up">
           {/* Left / main column: connections */}
           <div className="lg:col-span-2 space-y-4">
