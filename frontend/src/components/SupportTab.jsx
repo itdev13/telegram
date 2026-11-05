@@ -143,6 +143,29 @@ export default function SupportTab({ user, ssoPayload }) {
         </div>
       </div>
 
+      {/* WhatsApp community */}
+      <div className="bg-white ring-1 ring-slate-200/70 rounded-2xl p-6 shadow-[var(--shadow-card)] animate-fade-up">
+        <div className="flex items-start gap-3">
+          <div className="w-11 h-11 bg-gradient-to-br from-emerald-500 to-green-600 rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+            <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.87 9.87 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm0 1.67c2.2 0 4.27.86 5.83 2.42a8.2 8.2 0 0 1 2.41 5.82c0 4.54-3.7 8.24-8.25 8.24a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24zm-4.6 4.52c-.15 0-.4.06-.61.28-.21.22-.8.78-.8 1.9 0 1.12.82 2.21.93 2.36.12.15 1.6 2.44 3.87 3.42.54.23.96.37 1.29.48.54.17 1.04.15 1.43.09.44-.06 1.34-.55 1.53-1.08.19-.53.19-.98.13-1.08-.06-.09-.21-.15-.44-.27-.23-.12-1.34-.66-1.55-.74-.21-.08-.36-.12-.51.12-.15.23-.58.73-.72.88-.13.15-.26.17-.49.06-.23-.12-.96-.36-1.84-1.13-.68-.6-1.14-1.35-1.27-1.58-.13-.23-.01-.35.1-.47.1-.1.23-.26.34-.4.11-.13.15-.23.23-.38.08-.15.04-.29-.02-.4-.06-.12-.5-1.25-.69-1.71-.18-.45-.36-.39-.5-.4-.13 0-.28-.01-.43-.01z"/>
+            </svg>
+          </div>
+          <div className="flex-1">
+            <h3 className="font-bold tracking-[-0.01em] text-slate-900 text-sm">Join our WhatsApp community</h3>
+            <p className="text-xs text-slate-500 mt-1 mb-3">Get quick help and updates from our team and other users.</p>
+            <a
+              href={WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 h-11 px-5 bg-gradient-to-r from-emerald-500 to-green-600 text-white text-sm font-semibold rounded-xl shadow-sm hover:brightness-105 transition"
+            >
+              Join now
+            </a>
+          </div>
+        </div>
+      </div>
+
       {/* Form */}
       <div className="bg-white ring-1 ring-slate-200/70 rounded-2xl p-6 shadow-[var(--shadow-card)] animate-fade-up">
         <div className="space-y-4">
@@ -330,29 +353,6 @@ export default function SupportTab({ user, ssoPayload }) {
                 Schedule a Meeting
               </a>
             </div>
-          </div>
-        </div>
-      </div>
-
-      {/* WhatsApp community */}
-      <div className="bg-white ring-1 ring-slate-200/70 rounded-2xl p-6 shadow-[var(--shadow-card)] animate-fade-up">
-        <div className="flex items-start gap-3">
-          <div className="w-11 h-11 bg-gradient-to-br from-emerald-500 to-green-600 rounded-xl flex items-center justify-center shrink-0 shadow-sm">
-            <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.87 9.87 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm0 1.67c2.2 0 4.27.86 5.83 2.42a8.2 8.2 0 0 1 2.41 5.82c0 4.54-3.7 8.24-8.25 8.24a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24zm-4.6 4.52c-.15 0-.4.06-.61.28-.21.22-.8.78-.8 1.9 0 1.12.82 2.21.93 2.36.12.15 1.6 2.44 3.87 3.42.54.23.96.37 1.29.48.54.17 1.04.15 1.43.09.44-.06 1.34-.55 1.53-1.08.19-.53.19-.98.13-1.08-.06-.09-.21-.15-.44-.27-.23-.12-1.34-.66-1.55-.74-.21-.08-.36-.12-.51.12-.15.23-.58.73-.72.88-.13.15-.26.17-.49.06-.23-.12-.96-.36-1.84-1.13-.68-.6-1.14-1.35-1.27-1.58-.13-.23-.01-.35.1-.47.1-.1.23-.26.34-.4.11-.13.15-.23.23-.38.08-.15.04-.29-.02-.4-.06-.12-.5-1.25-.69-1.71-.18-.45-.36-.39-.5-.4-.13 0-.28-.01-.43-.01z"/>
-            </svg>
-          </div>
-          <div className="flex-1">
-            <h3 className="font-bold tracking-[-0.01em] text-slate-900 text-sm">Join our WhatsApp community</h3>
-            <p className="text-xs text-slate-500 mt-1 mb-3">Get quick help and updates from our team and other users.</p>
-            <a
-              href={WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 h-11 px-5 bg-gradient-to-r from-emerald-500 to-green-600 text-white text-sm font-semibold rounded-xl shadow-sm hover:brightness-105 transition"
-            >
-              Join now
-            </a>
           </div>
         </div>
       </div>
