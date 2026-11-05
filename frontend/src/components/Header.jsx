@@ -14,21 +14,29 @@ export default function Header({ botConnected, phoneConnected }) {
       )}
       <div className="flex items-start justify-between mb-7 gap-4 flex-wrap">
         <div className="flex items-center gap-4">
-          <div className="relative w-12 h-12 rounded-2xl bg-gradient-to-br from-[#e8f6fd] to-[#d2ecfa] ring-1 ring-[#229ED9]/15 shadow-[var(--shadow-glow-tg)] flex items-center justify-center shrink-0">
-            <TelegramIcon size={30} />
+          {/* Branded app tile: Telegram-blue gradient, paper-plane glyph, glow + top shine */}
+          <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-br from-tg to-tg-dark flex items-center justify-center shrink-0 shadow-[var(--shadow-glow-tg)] overflow-hidden">
+            <span className="absolute inset-x-0 top-0 h-1/2 bg-white/20" />
+            <svg viewBox="0 0 24 24" className="relative w-8 h-8 text-white drop-shadow-sm" fill="currentColor">
+              <path d="M21.94 4.3a1 1 0 0 0-1.06-.14L3.4 11.3c-.86.37-.8 1.62.09 1.9l4.3 1.37 1.63 5.02a1 1 0 0 0 1.7.37l2.3-2.43 4.37 3.2a1 1 0 0 0 1.57-.62l2.9-14.3a1 1 0 0 0-.32-.98ZM9.5 14.1l8.1-5.9-6.5 6.9a1 1 0 0 0-.26.5l-.33 1.9-1-3.4Z"/>
+            </svg>
           </div>
           <div>
-            <h1 className="text-[22px] font-bold text-slate-900 tracking-[-0.02em] leading-tight">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-tg-dark bg-tg-light ring-1 ring-tg/15 px-2 py-0.5 rounded-md mb-1.5">
+              <TelegramIcon size={12} />
+              TeleSync
+            </div>
+            <h1 className="text-[23px] font-extrabold text-slate-900 tracking-[-0.025em] leading-[1.1]">
               Telegram Messaging Connector
             </h1>
-            <p className="text-[13.5px] text-slate-500 mt-0.5">
-              TeleSync · Two-way Telegram messaging for your inbox
+            <p className="text-[13.5px] text-slate-500 mt-1">
+              Two-way Telegram messaging, right inside your inbox.
             </p>
             <a
               href="https://telegram.vaultsuite.store/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[13px] font-semibold text-tg-dark hover:text-tg mt-1.5 transition-colors"
+              className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-tg-dark hover:text-tg mt-2 transition-colors"
             >
               Visit website &amp; learn more
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">

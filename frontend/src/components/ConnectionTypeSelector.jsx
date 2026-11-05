@@ -31,7 +31,7 @@ export default function ConnectionTypeSelector({ onSelectBot, onSelectPhone, sho
               </div>
             </div>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-tg-dark opacity-0 group-hover:opacity-100 transition-opacity">
-              Set up in 2 minutes →
+              Set up in seconds →
             </div>
           </button>
         )}
