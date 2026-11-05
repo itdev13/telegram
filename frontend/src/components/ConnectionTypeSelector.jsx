@@ -18,10 +18,15 @@ export default function ConnectionTypeSelector({ onSelectBot, onSelectPhone, sho
           >
             <div className="flex items-center justify-between w-full">
               <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-tg to-tg-dark flex items-center justify-center shadow-[var(--shadow-glow-tg)]">
-                {/* White paper-plane glyph (currentColor) — the shared TelegramIcon has a hardcoded
-                    blue fill, which would render blue-on-blue and look washed out on this tile. */}
-                <svg viewBox="0 0 24 24" className="w-[22px] h-[22px] text-white" fill="currentColor">
-                  <path d="M21.94 4.3a1 1 0 0 0-1.06-.14L3.4 11.3c-.86.37-.8 1.62.09 1.9l4.3 1.37 1.63 5.02a1 1 0 0 0 1.7.37l2.3-2.43 4.37 3.2a1 1 0 0 0 1.57-.62l2.9-14.3a1 1 0 0 0-.32-.98ZM9.5 14.1l8.1-5.9-6.5 6.9a1 1 0 0 0-.26.5l-.33 1.9-1-3.4Z"/>
+                {/* Robot-head bot glyph (matches telegram-v2), white strokes on the blue tile. The
+                    shared TelegramIcon has a hardcoded blue fill, so it can't be tinted white. */}
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" className="text-white"
+                  stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="4" y="8" width="16" height="11" rx="3" />
+                  <path d="M12 8V4M9 4h6" />
+                  <circle cx="9" cy="13" r="1.1" fill="currentColor" stroke="none" />
+                  <circle cx="15" cy="13" r="1.1" fill="currentColor" stroke="none" />
+                  <path d="M2 13v2M22 13v2" />
                 </svg>
               </div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-tg-dark bg-tg-light ring-1 ring-tg/15 px-2.5 py-1 rounded-full">
