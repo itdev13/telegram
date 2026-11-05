@@ -1,4 +1,4 @@
-import { TelegramIcon, PhoneIcon } from './Icons';
+import { PhoneIcon } from './Icons';
 
 export default function ConnectionTypeSelector({ onSelectBot, onSelectPhone, showBotOption = true, showPhoneOption = true }) {
   return (
@@ -17,8 +17,12 @@ export default function ConnectionTypeSelector({ onSelectBot, onSelectPhone, sho
             className="group relative flex flex-col items-start gap-4 p-6 bg-white rounded-2xl ring-1 ring-slate-200/70 shadow-[var(--shadow-card)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)] hover:ring-tg/30 transition-all text-left"
           >
             <div className="flex items-center justify-between w-full">
-              <div className="w-11 h-11 rounded-xl bg-gradient-to-r from-tg to-tg-dark text-white flex items-center justify-center shadow-[var(--shadow-glow-tg)]">
-                <TelegramIcon size={22} className="text-white" />
+              <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-tg to-tg-dark flex items-center justify-center shadow-[var(--shadow-glow-tg)]">
+                {/* White paper-plane glyph (currentColor) — the shared TelegramIcon has a hardcoded
+                    blue fill, which would render blue-on-blue and look washed out on this tile. */}
+                <svg viewBox="0 0 24 24" className="w-[22px] h-[22px] text-white" fill="currentColor">
+                  <path d="M21.94 4.3a1 1 0 0 0-1.06-.14L3.4 11.3c-.86.37-.8 1.62.09 1.9l4.3 1.37 1.63 5.02a1 1 0 0 0 1.7.37l2.3-2.43 4.37 3.2a1 1 0 0 0 1.57-.62l2.9-14.3a1 1 0 0 0-.32-.98ZM9.5 14.1l8.1-5.9-6.5 6.9a1 1 0 0 0-.26.5l-.33 1.9-1-3.4Z"/>
+                </svg>
               </div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-tg-dark bg-tg-light ring-1 ring-tg/15 px-2.5 py-1 rounded-full">
                 Recommended
