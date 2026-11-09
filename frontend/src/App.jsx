@@ -83,7 +83,7 @@ export default function App() {
     return (
       <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
         <Header botConnected={!!botInfo} phoneConnected={!!phoneInfo} />
-        <UnlimitedUpgradeBanner />
+        <UnlimitedUpgradeBanner locationId={user?.locationId} />
         <WalletBanner user={user} ssoPayload={ssoPayload} />
         {phoneExpired && !phoneInfo && (
           <div className="mb-6 flex gap-3 p-5 bg-amber-50 rounded-2xl ring-1 ring-amber-200 shadow-[var(--shadow-card)]">
@@ -128,7 +128,7 @@ export default function App() {
   return (
     <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
       <Header botConnected={false} phoneConnected={false} />
-      <UnlimitedUpgradeBanner />
+      <UnlimitedUpgradeBanner locationId={user?.locationId} />
 
       {phoneExpired && !setupType && (
         <div className="mb-6 flex gap-3 p-5 bg-amber-50 border border-amber-200 rounded-xl">

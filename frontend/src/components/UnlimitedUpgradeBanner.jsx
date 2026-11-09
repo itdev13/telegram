@@ -9,6 +9,11 @@ const UNLIMITED_URL = 'https://marketplace.gohighlevel.com/integration/6ade1ee4d
 
 const DISMISS_KEY = 'tg_unlimited_banner_dismissed';
 
+// Locations that should never see the upgrade banner (e.g. already on Unlimited, or opted out).
+const HIDDEN_LOCATIONS = new Set([
+  'hhAQsBdPgA4llDZTaJNi',
+]);
+
 // Small feature pills shown under the headline.
 const FEATURES = ['Unlimited messages', 'Multiple bots & numbers', '3-day free trial'];
 
@@ -20,7 +25,7 @@ function PlaneIcon({ className = '' }) {
   );
 }
 
-export default function UnlimitedUpgradeBanner() {
+export default function UnlimitedUpgradeBanner({ locationId }) {
   const [hidden, setHidden] = useState(() => {
     try {
       return localStorage.getItem(DISMISS_KEY) === '1';
@@ -29,6 +34,7 @@ export default function UnlimitedUpgradeBanner() {
     }
   });
 
+  if (locationId && HIDDEN_LOCATIONS.has(locationId)) return null;
   if (hidden) return null;
 
   const dismiss = () => {
