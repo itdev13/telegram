@@ -2,11 +2,21 @@ const express = require('express');
 const multer = require('multer');
 const nodemailer = require('nodemailer');
 const fs = require('fs');
+const path = require('path');
 const { formatError } = require('../utils/format-error');
+
+// multer's `dest` does NOT create the directory — ensure it exists on startup,
+// otherwise the first attachment upload throws ENOENT and the request fails.
+const SUPPORT_UPLOAD_DIR = path.join(process.cwd(), 'uploads', 'support');
+try {
+  fs.mkdirSync(SUPPORT_UPLOAD_DIR, { recursive: true });
+} catch (err) {
+  console.warn('⚠️  Could not create support upload dir:', err.message);
+}
 
 // Configure multer for support attachments
 const upload = multer({
-  dest: 'uploads/support/',
+  dest: SUPPORT_UPLOAD_DIR,
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
   fileFilter: (req, file, cb) => {
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];

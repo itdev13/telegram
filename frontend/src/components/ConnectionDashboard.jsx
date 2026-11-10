@@ -6,14 +6,8 @@ import PhoneSetupCard from './PhoneSetupCard';
 import WorkflowsTab from './WorkflowsTab';
 import PricingTab from './PricingTab';
 import SupportTab from './SupportTab';
+import TabBar from './TabBar';
 import { PlusIcon, TelegramIcon, PhoneIcon } from './Icons';
-
-const TABS = [
-  { id: 'connections', label: 'Connections' },
-  { id: 'workflows', label: 'Automations' },
-  { id: 'pricing', label: 'Pricing' },
-  { id: 'support', label: '🆘 Support' },
-];
 
 export default function ConnectionDashboard({
   botInfo,
@@ -31,21 +25,7 @@ export default function ConnectionDashboard({
   return (
     <div className="space-y-5">
       {/* Tab navigation — always visible, including while adding a connection. */}
-      <div className="flex gap-1 p-1 bg-slate-100/80 rounded-xl ring-1 ring-slate-200/60">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => { setActiveTab(tab.id); setAddingType(null); }}
-            className={`flex-1 px-4 py-2 text-[13.5px] font-semibold rounded-lg transition-all ${
-              activeTab === tab.id
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-500 hover:text-slate-700'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <TabBar activeTab={activeTab} onChange={(id) => { setActiveTab(id); setAddingType(null); }} />
 
       {/* Adding a connection renders inside the Connections tab, so the tab bar stays put. */}
       {activeTab === 'connections' && addingType === 'bot' && (

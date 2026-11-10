@@ -9,6 +9,10 @@ import PhoneSetupCard from './components/PhoneSetupCard';
 import WalletBanner from './components/WalletBanner';
 import CrossPromoBanner from './components/CrossPromoBanner';
 import UnlimitedUpgradeBanner from './components/UnlimitedUpgradeBanner';
+import TabBar from './components/TabBar';
+import WorkflowsTab from './components/WorkflowsTab';
+import PricingTab from './components/PricingTab';
+import SupportTab from './components/SupportTab';
 import { Loader, AlertCircle, TelegramIcon } from './components/Icons';
 
 export default function App() {
@@ -19,6 +23,7 @@ export default function App() {
   const [setupType, setSetupType] = useState(null); // null | 'bot' | 'phone'
   const [errorMsg, setErrorMsg] = useState('');
   const [phoneExpired, setPhoneExpired] = useState(false);
+  const [discTab, setDiscTab] = useState('connections'); // active tab on the disconnected view
 
   // Fetch config once SSO resolves
   useEffect(() => {
@@ -130,7 +135,14 @@ export default function App() {
       <Header botConnected={false} phoneConnected={false} />
       <UnlimitedUpgradeBanner locationId={user?.locationId} />
 
-      {phoneExpired && !setupType && (
+      {/* Tabs are always present — hidden only while a setup flow is open so it gets full focus. */}
+      {!setupType && (
+        <div className="mb-5">
+          <TabBar activeTab={discTab} onChange={setDiscTab} />
+        </div>
+      )}
+
+      {phoneExpired && !setupType && discTab === 'connections' && (
         <div className="mb-6 flex gap-3 p-5 bg-amber-50 border border-amber-200 rounded-xl">
           <div className="shrink-0 mt-0.5 text-amber-600"><AlertCircle /></div>
           <div className="flex-1">
@@ -147,7 +159,7 @@ export default function App() {
         </div>
       )}
 
-      {!setupType && (
+      {!setupType && discTab === 'connections' && (
         <>
           <ConnectionTypeSelector
             onSelectBot={() => setSetupType('bot')}
@@ -158,6 +170,11 @@ export default function App() {
           </div>
         </>
       )}
+
+      {/* Other tabs — available before connecting too */}
+      {!setupType && discTab === 'workflows' && <div key="workflows" className="animate-fade-up"><WorkflowsTab /></div>}
+      {!setupType && discTab === 'pricing' && <div key="pricing" className="animate-fade-up"><PricingTab /></div>}
+      {!setupType && discTab === 'support' && <div key="support" className="animate-fade-up"><SupportTab user={user} ssoPayload={ssoPayload} /></div>}
 
       {setupType === 'bot' && (
         <BotSetupCard
@@ -177,8 +194,8 @@ export default function App() {
         />
       )}
 
-      {/* How it works - shown when no setup type selected */}
-      {!setupType && (
+      {/* How it works - shown on the Connections tab when no setup type selected */}
+      {!setupType && discTab === 'connections' && (
         <div className="mt-8 space-y-5 animate-fade-up">
           {/* Messaging flow */}
           <div className="bg-white rounded-2xl p-6 ring-1 ring-slate-200/70 shadow-[var(--shadow-card)]">
