@@ -77,6 +77,20 @@ class GramJsService {
         }),
       );
 
+      // Log which channel Telegram chose to deliver the code on. This is the
+      // single most useful diagnostic for "I never got a code" reports:
+      //   SentCodeTypeApp        → code sent IN-APP (Telegram service chat on an
+      //                            already-logged-in device), NOT via SMS.
+      //   SentCodeTypeSms        → SMS to the number.
+      //   SentCodeTypeFragmentSms→ delivered via Fragment/anonymous number.
+      //   SentCodeTypeCall / FlashCall → phone call.
+      //   SentCodeTypeSetUpEmailRequired → user must set a login email first.
+      const sentType = result?.type?.className || 'unknown';
+      const nextType = result?.nextType?.className || 'none';
+      console.log(
+        `[Phone] SendCode OK for ${phoneNumber} (loc ${locationId}) → delivery=${sentType}, nextType=${nextType}, timeout=${result?.timeout ?? 'n/a'}s`,
+      );
+
       // Save the temporary session and phone code hash
       const tempSessionString = client.session.save();
 
