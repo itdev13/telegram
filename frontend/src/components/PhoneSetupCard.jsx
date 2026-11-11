@@ -323,27 +323,27 @@ export default function PhoneSetupCard({ user, ssoPayload, onConnected, onBack }
 
               <ol className="mt-5 space-y-2.5">
                 {[
-                  'Open Telegram on your phone',
-                  'Go to Settings → Devices → Link Desktop Device',
-                  'Point your phone at this screen to confirm',
-                ].map((t, i) => (
+                  t('phoneSetup.qrStep1'),
+                  t('phoneSetup.qrStep2'),
+                  t('phoneSetup.qrStep3'),
+                ].map((line, i) => (
                   <li key={i} className="flex items-start gap-2.5 text-[13px] text-slate-600">
                     <span className="shrink-0 w-5 h-5 rounded-full bg-tg-light text-tg-dark text-[11px] font-bold flex items-center justify-center mt-0.5">{i + 1}</span>
-                    {t}
+                    {line}
                   </li>
                 ))}
               </ol>
 
               <div className="flex items-center justify-center gap-1.5 mt-5 text-xs text-slate-400">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse-dot" />
-                Waiting for you to scan…
+                {t('phoneSetup.waitingToScan')}
               </div>
 
               <button
                 onClick={cancelQr}
                 className="w-full h-11 mt-4 px-5 bg-white text-slate-700 ring-1 ring-slate-200 rounded-xl text-sm font-semibold shadow-sm hover:border-tg hover:text-tg-dark transition"
               >
-                Use phone number instead
+                {t('phoneSetup.usePhoneInstead')}
               </button>
             </>
           )}
@@ -353,10 +353,10 @@ export default function PhoneSetupCard({ user, ssoPayload, onConnected, onBack }
       {step === 'code' && (
         <>
           <p className="text-sm text-slate-500 mb-5">
-            Enter the code sent to your Telegram app for <strong className="text-slate-700">{phoneNumber}</strong>.
+            {t('phoneSetup.codeSentBefore')}<strong className="text-slate-700">{phoneNumber}</strong>{t('phoneSetup.codeSentAfter')}
           </p>
           <div className="mb-4">
-            <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">Verification Code</label>
+            <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">{t('phoneSetup.codeLabel')}</label>
             <input
               type="text"
               placeholder="12345"
@@ -369,7 +369,7 @@ export default function PhoneSetupCard({ user, ssoPayload, onConnected, onBack }
             {errorMsg && <div className="flex items-center gap-1.5 mt-2 text-sm text-red-600"><AlertCircle /><span>{errorMsg}</span></div>}
           </div>
           <button onClick={handleVerifyCode} className="w-full h-11 px-5 bg-gradient-to-r from-tg to-tg-dark text-white rounded-xl text-sm font-semibold shadow-[var(--shadow-glow-tg)] hover:brightness-105 transition">
-            Verify Code
+            {t('phoneSetup.verifyCode')}
           </button>
         </>
       )}
@@ -377,13 +377,13 @@ export default function PhoneSetupCard({ user, ssoPayload, onConnected, onBack }
       {step === '2fa' && (
         <>
           <p className="text-sm text-slate-500 mb-5">
-            Your account has two-factor authentication. Enter your cloud password.
+            {t('phoneSetup.twoFaDesc')}
           </p>
           <div className="mb-4">
-            <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">2FA Password</label>
+            <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">{t('phoneSetup.twoFaLabel')}</label>
             <input
               type="password"
-              placeholder="Your cloud password"
+              placeholder={t('phoneSetup.cloudPasswordPlaceholder')}
               value={twoFaPassword}
               onChange={(e) => { setTwoFaPassword(e.target.value); setErrorMsg(''); }}
               onKeyDown={(e) => { if (e.key === 'Enter') handleVerify2FA(); }}
@@ -393,7 +393,7 @@ export default function PhoneSetupCard({ user, ssoPayload, onConnected, onBack }
             {errorMsg && <div className="flex items-center gap-1.5 mt-2 text-sm text-red-600"><AlertCircle /><span>{errorMsg}</span></div>}
           </div>
           <button onClick={handleVerify2FA} className="w-full h-11 px-5 bg-gradient-to-r from-tg to-tg-dark text-white rounded-xl text-sm font-semibold shadow-[var(--shadow-glow-tg)] hover:brightness-105 transition">
-            Submit Password
+            {t('phoneSetup.submitPassword')}
           </button>
         </>
       )}
@@ -401,7 +401,7 @@ export default function PhoneSetupCard({ user, ssoPayload, onConnected, onBack }
       {step === 'connecting' && (
         <div className="flex flex-col items-center justify-center py-12 gap-4 animate-fade-in">
           <Loader />
-          <p className="text-sm font-semibold text-slate-700">Connecting...</p>
+          <p className="text-sm font-semibold text-slate-700">{t('phoneSetup.connecting')}</p>
         </div>
       )}
 
@@ -413,18 +413,18 @@ export default function PhoneSetupCard({ user, ssoPayload, onConnected, onBack }
                 <AlertCircle />
               </div>
               <div>
-                <h3 className="text-base font-bold tracking-[-0.01em] text-slate-900">Number already in use</h3>
+                <h3 className="text-base font-bold tracking-[-0.01em] text-slate-900">{t('phoneSetup.conflictTitle')}</h3>
                 <p className="text-sm text-slate-600 mt-1">
                   <strong>{transferConflict.phoneNumber}</strong>
                   {transferConflict.displayName && (
                     <> ({transferConflict.displayName}{transferConflict.telegramUsername ? ` · @${transferConflict.telegramUsername}` : ''})</>
                   )}
-                  {' '}is currently connected to another account.
+                  {' '}{t('phoneSetup.conflictConnected')}
                 </p>
               </div>
             </div>
             <div className="bg-amber-50 ring-1 ring-amber-200 rounded-xl p-3 text-sm text-amber-900 mb-5">
-              If you continue, the connection on the other account will be removed and this number will be moved here. The other account will fall back to bot-only.
+              {t('phoneSetup.conflictWarning')}
             </div>
             <div className="flex gap-2 justify-end">
               <button
@@ -432,14 +432,14 @@ export default function PhoneSetupCard({ user, ssoPayload, onConnected, onBack }
                 disabled={transferring}
                 className="px-4 h-10 bg-white text-slate-700 ring-1 ring-slate-200 rounded-xl shadow-sm text-sm font-semibold hover:border-tg hover:text-tg-dark transition disabled:opacity-50"
               >
-                Cancel
+                {t('phoneSetup.cancel')}
               </button>
               <button
                 onClick={handleConfirmTransfer}
                 disabled={transferring}
                 className="px-4 h-10 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-tg to-tg-dark shadow-[var(--shadow-glow-tg)] hover:brightness-105 transition disabled:opacity-50"
               >
-                {transferring ? 'Moving...' : 'Move it here'}
+                {transferring ? t('phoneSetup.moving') : t('phoneSetup.moveHere')}
               </button>
             </div>
           </div>

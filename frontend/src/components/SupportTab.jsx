@@ -313,7 +313,7 @@ export default function SupportTab({ user, ssoPayload }) {
             : 'bg-red-50 ring-1 ring-red-200'
         }`}>
           <div className={`font-semibold text-sm mb-1 ${result.success ? 'text-emerald-700' : 'text-red-700'}`}>
-            {result.success ? '✅ Ticket Submitted!' : '❌ Submission Failed'}
+            {result.success ? `✅ ${t('support.ticketSubmitted')}` : `❌ ${t('support.submissionFailed')}`}
           </div>
           <div className={`text-xs ${result.success ? 'text-emerald-600' : 'text-red-600'}`}>
             {result.message}
@@ -330,13 +330,13 @@ export default function SupportTab({ user, ssoPayload }) {
             </svg>
           </div>
           <div className="flex-1">
-            <h3 className="font-bold tracking-[-0.01em] text-slate-900 text-sm mb-2">How We Can Help</h3>
+            <h3 className="font-bold tracking-[-0.01em] text-slate-900 text-sm mb-2">{t('support.howWeHelpTitle')}</h3>
             <ul className="space-y-1.5 text-xs text-slate-600">
               {[
-                'Technical issues with TeleSync or your Telegram bot',
-                'Questions about triggers, actions, or workflow setup',
-                'Feature requests or suggestions',
-                'Bug reports with screenshots',
+                t('support.helpItem1'),
+                t('support.helpItem2'),
+                t('support.helpItem3'),
+                t('support.helpItem4'),
               ].map((item, i) => (
                 <li key={i} className="flex items-start gap-2">
                   <svg className="w-4 h-4 text-tg shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -347,12 +347,12 @@ export default function SupportTab({ user, ssoPayload }) {
               ))}
             </ul>
             <div className="mt-3 text-xs text-tg-dark bg-white/70 ring-1 ring-tg/10 rounded-xl p-2.5">
-              <strong>📧 Response Time:</strong> We typically respond within 24 hours. You will receive a reply at the email you provided.
+              <strong>📧 {t('support.responseTimeLabel')}</strong> {t('support.responseTimeBody')}
             </div>
             <div className="mt-2 text-xs text-tg-dark bg-white/70 ring-1 ring-tg/10 rounded-xl p-2.5">
-              <strong>📅 Need more help?</strong> Book a free one-on-one session with our team:{' '}
+              <strong>📅 {t('support.bookCallLabel')}</strong> {t('support.bookCallBody')}{' '}
               <a href={CALENDAR_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-tg underline hover:text-tg-dark">
-                Schedule a Meeting
+                {t('support.scheduleMeeting')}
               </a>
             </div>
           </div>
@@ -376,7 +376,7 @@ export default function SupportTab({ user, ssoPayload }) {
             </button>
             <img
               src={previewImage}
-              alt="Preview"
+              alt={t('support.previewAlt')}
               className="max-w-full max-h-[85vh] rounded-xl shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             />
