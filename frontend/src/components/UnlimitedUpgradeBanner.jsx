@@ -4,6 +4,7 @@
  * browser via localStorage so it isn't naggy.
  */
 import { useState } from 'react';
+import { useT } from '../i18n/I18nContext';
 
 const UNLIMITED_URL = 'https://marketplace.gohighlevel.com/integration/6ade1ee4da6630d0a9287b22';
 
@@ -14,8 +15,8 @@ const HIDDEN_LOCATIONS = new Set([
   'hhAQsBdPgA4llDZTaJNi',
 ]);
 
-// Small feature pills shown under the headline.
-const FEATURES = ['Unlimited messages', 'Multiple bots & numbers', '3-day free trial'];
+// Small feature pills shown under the headline (translation keys).
+const FEATURE_KEYS = ['unlimited.feat1', 'unlimited.feat2', 'unlimited.feat3'];
 
 function PlaneIcon({ className = '' }) {
   return (
@@ -26,6 +27,7 @@ function PlaneIcon({ className = '' }) {
 }
 
 export default function UnlimitedUpgradeBanner({ locationId }) {
+  const t = useT();
   const [hidden, setHidden] = useState(() => {
     try {
       return localStorage.getItem(DISMISS_KEY) === '1';
@@ -84,28 +86,27 @@ export default function UnlimitedUpgradeBanner({ locationId }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-white font-bold text-[16px] leading-tight tracking-[-0.01em]">
-              Introducing Telegram&nbsp;Unlimited
+              {t('unlimited.headline')}
             </h3>
             <span className="inline-flex items-center bg-white text-[#0a3d62] text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full shadow-sm">
-              New
+              {t('unlimited.new')}
             </span>
           </div>
           <p className="text-white/85 text-[13px] leading-relaxed mt-1 max-w-xl">
-            Send <b className="font-semibold text-white">unlimited messages</b> on a flat monthly
-            plan — no per-message wallet. Go unlimited.
+            {t('unlimited.desc')}
           </p>
 
           {/* Feature pills */}
           <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-            {FEATURES.map((f) => (
+            {FEATURE_KEYS.map((fk) => (
               <span
-                key={f}
+                key={fk}
                 className="inline-flex items-center gap-1 bg-white/12 text-white/95 text-[11px] font-medium px-2.5 py-1 rounded-full ring-1 ring-white/15"
               >
                 <svg className="w-3 h-3 text-cyan-200" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
-                {f}
+                {t(fk)}
               </span>
             ))}
           </div>
