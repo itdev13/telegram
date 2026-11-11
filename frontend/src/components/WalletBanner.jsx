@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { AlertCircle, CheckCircle } from './Icons';
+import { useT } from '../i18n/I18nContext';
 
 /**
  * Shows a prominent recharge banner when the location's wallet is out of funds.
@@ -8,6 +9,7 @@ import { AlertCircle, CheckCircle } from './Icons';
  * wallet is topped up. Re-checks on mount and can be refreshed by the user.
  */
 export default function WalletBanner({ user, ssoPayload }) {
+  const t = useT();
   const [wallet, setWallet] = useState(null); // { hasFunds, walletStatus, walletScope, walletMessage }
   const [checking, setChecking] = useState(false);
   const [recheck, setRecheck] = useState(null); // null | 'still-empty' | 'funded'
@@ -44,10 +46,10 @@ export default function WalletBanner({ user, ssoPayload }) {
 
   const scopeLabel =
     wallet.walletScope === 'agency'
-      ? 'agency wallet'
+      ? t('wallet.scopeAgency')
       : wallet.walletScope === 'location'
-        ? 'sub-account wallet'
-        : 'wallet';
+        ? t('wallet.scopeLocation')
+        : t('wallet.scopeDefault');
 
   // Wallet is funded again — show a brief success confirmation instead of the red banner.
   if (!suspended) {
@@ -59,11 +61,10 @@ export default function WalletBanner({ user, ssoPayload }) {
           </div>
           <div className="flex-1">
             <h3 className="text-[15px] font-semibold text-green-900 mb-1">
-              Wallet funded — messaging resumed
+              {t('wallet.fundedTitle')}
             </h3>
             <p className="text-sm text-green-700">
-              Your {scopeLabel} has funds again. Incoming and outgoing Telegram messages are syncing
-              normally.
+              {t('wallet.fundedBody', { scope: scopeLabel })}
             </p>
           </div>
         </div>
@@ -79,24 +80,22 @@ export default function WalletBanner({ user, ssoPayload }) {
       </div>
       <div className="flex-1">
         <h3 className="text-[15px] font-semibold text-red-900 mb-1">
-          Messaging paused — {scopeLabel} is out of funds
+          {t('wallet.pausedTitle', { scope: scopeLabel })}
         </h3>
         <p className="text-sm text-red-700 mb-3">
-          Your {scopeLabel} has insufficient funds, so incoming and outgoing Telegram messages are
-          not being synced right now. Recharge your {scopeLabel} in the CRM to resume messaging
-          automatically.
+          {t('wallet.pausedBody', { scope: scopeLabel })}
         </p>
         <button
           onClick={() => fetchStatus(true)}
           disabled={checking}
           className="px-4 py-2 text-sm font-medium text-red-700 bg-white border border-red-300 rounded-lg hover:bg-red-50 disabled:opacity-60"
         >
-          {checking ? 'Checking…' : "I've recharged — check again"}
+          {checking ? t('wallet.checking') : t('wallet.recheckButton')}
         </button>
 
         {recheck === 'still-empty' && !checking && (
           <p className="mt-3 text-sm font-medium text-red-800">
-            Still no funds in your {scopeLabel}. Please recharge in the CRM, then check again.
+            {t('wallet.stillEmpty', { scope: scopeLabel })}
           </p>
         )}
       </div>

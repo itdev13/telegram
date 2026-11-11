@@ -1,4 +1,7 @@
+import { useT } from '../i18n/I18nContext';
+
 export default function DisconnectModal({ title, message, onConfirm, onCancel }) {
+  const t = useT();
   return (
     <div className="fixed inset-0 bg-white/40 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-fade-in">
       <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl ring-1 ring-slate-200 animate-scale-in">
@@ -9,13 +12,13 @@ export default function DisconnectModal({ title, message, onConfirm, onCancel })
             onClick={onCancel}
             className="px-4 py-2 text-sm font-semibold text-slate-700 bg-white ring-1 ring-slate-200 rounded-xl shadow-sm hover:border-tg hover:text-tg-dark transition"
           >
-            Cancel
+            {t('disconnect.cancel')}
           </button>
           <button
             onClick={onConfirm}
             className="px-4 py-2 text-sm font-semibold text-red-600 bg-red-50 ring-1 ring-red-200 rounded-xl hover:bg-red-100 transition"
           >
-            Yes, Disconnect
+            {t('disconnect.confirm')}
           </button>
         </div>
       </div>

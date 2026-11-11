@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { PhoneIcon, TelegramIcon, ExternalLink } from './Icons';
 import DisconnectModal from './DisconnectModal';
 import { api } from '../api';
+import { useT } from '../i18n/I18nContext';
 
 export default function PhoneConnectedCard({ phoneInfo, user, ssoPayload, onDisconnect }) {
+  const t = useT();
   const [showConfirm, setShowConfirm] = useState(false);
 
   const maskedPhone = phoneInfo.phoneNumber
     ? phoneInfo.phoneNumber.slice(0, 4) + ' ***-***-' + phoneInfo.phoneNumber.slice(-4)
-    : 'Connected';
+    : t('phoneCard.connected');
 
-  const name = phoneInfo.displayName || 'Telegram account';
+  const name = phoneInfo.displayName || t('phoneCard.defaultName');
   // Up-to-two-letter initials from the account name for the avatar.
   const initials = (phoneInfo.displayName || 'TG')
     .trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'TG';
@@ -48,7 +50,7 @@ export default function PhoneConnectedCard({ phoneInfo, user, ssoPayload, onDisc
             </div>
             <span className="shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200 px-2.5 py-1 rounded-full">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse-dot" />
-              Active
+              {t('phoneCard.active')}
             </span>
           </div>
         </div>
@@ -57,15 +59,15 @@ export default function PhoneConnectedCard({ phoneInfo, user, ssoPayload, onDisc
           {/* Detail rows — a clean two-column set divided by hairlines, no heavy boxes */}
           <dl className="rounded-xl ring-1 ring-slate-100 divide-y divide-slate-100 overflow-hidden mb-4">
             <div className="grid grid-cols-2 divide-x divide-slate-100">
-              <Row label="Phone" value={maskedPhone} mono />
-              <Row label="Username" value={phoneInfo.telegramUsername ? `@${phoneInfo.telegramUsername}` : 'N/A'} muted={!phoneInfo.telegramUsername} />
+              <Row label={t('phoneCard.phoneLabel')} value={maskedPhone} mono />
+              <Row label={t('phoneCard.usernameLabel')} value={phoneInfo.telegramUsername ? `@${phoneInfo.telegramUsername}` : t('phoneCard.notAvailable')} muted={!phoneInfo.telegramUsername} />
             </div>
-            <Row label="Name" value={phoneInfo.displayName || 'N/A'} muted={!phoneInfo.displayName} />
+            <Row label={t('phoneCard.nameLabel')} value={phoneInfo.displayName || t('phoneCard.notAvailable')} muted={!phoneInfo.displayName} />
           </dl>
 
           <div className="flex items-start gap-2.5 p-3.5 bg-tg-light rounded-xl text-[13px] text-tg-dark mb-5 ring-1 ring-tg/10">
             <PhoneIcon size={16} className="mt-0.5 shrink-0 text-tg" />
-            <span>Private messages sent to your Telegram account will appear in your <span className="font-semibold">Conversations</span> tab.</span>
+            <span>{t('phoneCard.infoBefore')} <span className="font-semibold">{t('phoneCard.infoConversations')}</span> {t('phoneCard.infoAfter')}</span>
           </div>
 
           <div className="flex flex-wrap gap-2 items-center">
@@ -74,14 +76,14 @@ export default function PhoneConnectedCard({ phoneInfo, user, ssoPayload, onDisc
                 onClick={() => window.open(`https://t.me/${phoneInfo.telegramUsername}`, '_blank')}
                 className="inline-flex items-center gap-1.5 px-4 h-10 text-[13px] font-semibold text-tg-dark bg-tg-light ring-1 ring-tg/15 rounded-xl hover:brightness-[0.98] transition"
               >
-                Open in Telegram <ExternalLink />
+                {t('phoneCard.openInTelegram')} <ExternalLink />
               </button>
             )}
             <button
               onClick={() => setShowConfirm(true)}
               className="inline-flex items-center gap-1.5 px-4 h-10 text-[13px] font-semibold text-red-600 bg-red-50 ring-1 ring-red-200 rounded-xl hover:bg-red-100 transition ml-auto"
             >
-              Disconnect
+              {t('phoneCard.disconnect')}
             </button>
           </div>
         </div>
@@ -89,8 +91,8 @@ export default function PhoneConnectedCard({ phoneInfo, user, ssoPayload, onDisc
 
       {showConfirm && (
         <DisconnectModal
-          title="Disconnect Phone Number?"
-          message="This will stop syncing messages from your Telegram account to this account."
+          title={t('phoneCard.disconnectTitle')}
+          message={t('phoneCard.disconnectMessage')}
           onConfirm={handleDisconnect}
           onCancel={() => setShowConfirm(false)}
         />

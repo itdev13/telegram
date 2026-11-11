@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { TelegramIcon, AlertCircle, Loader, ChevronDown } from './Icons';
 import { api } from '../api';
+import { useT } from '../i18n/I18nContext';
 
 export default function BotSetupCard({ user, ssoPayload, onConnected, onBack }) {
+  const t = useT();
   const [botToken, setBotToken] = useState('');
   const [tokenVisible, setTokenVisible] = useState(false);
   const [showInstructions, setShowInstructions] = useState(false);
@@ -10,9 +12,9 @@ export default function BotSetupCard({ user, ssoPayload, onConnected, onBack }) 
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleConnect = async () => {
-    if (!botToken.trim()) { setErrorMsg('Please enter your bot token'); return; }
+    if (!botToken.trim()) { setErrorMsg(t('botSetup.errEnterToken')); return; }
     if (!/^\d+:[A-Za-z0-9_-]{35,}$/.test(botToken.trim())) {
-      setErrorMsg("This doesn't look like a valid bot token. Format: 123456789:ABCdef...");
+      setErrorMsg(t('botSetup.errInvalidToken'));
       return;
     }
 
@@ -24,27 +26,27 @@ export default function BotSetupCard({ user, ssoPayload, onConnected, onBack }) 
       });
       onConnected(result.bot);
     } catch (err) {
-      setErrorMsg(err.message || 'Failed to connect bot.');
+      setErrorMsg(err.message || t('botSetup.errConnectFailed'));
       setConnecting(false);
     }
   };
 
   const steps = [
-    { num: '1', title: 'Open Telegram', desc: 'Search for "@BotFather" and start a chat' },
-    { num: '2', title: 'Create a new bot', desc: 'Send /newbot and follow the prompts' },
-    { num: '3', title: 'Choose a name', desc: 'Give your bot a display name (e.g., "Acme Support")' },
-    { num: '4', title: 'Choose a username', desc: 'Pick a unique username ending in "bot"' },
-    { num: '5', title: 'Copy the token', desc: 'BotFather will send you a token — paste it below' },
+    { num: '1', title: t('botSetup.step1Title'), desc: t('botSetup.step1Desc') },
+    { num: '2', title: t('botSetup.step2Title'), desc: t('botSetup.step2Desc') },
+    { num: '3', title: t('botSetup.step3Title'), desc: t('botSetup.step3Desc') },
+    { num: '4', title: t('botSetup.step4Title'), desc: t('botSetup.step4Desc') },
+    { num: '5', title: t('botSetup.step5Title'), desc: t('botSetup.step5Desc') },
   ];
 
   return (
     <div className="bg-white rounded-2xl p-6 ring-1 ring-slate-200/70 shadow-[var(--shadow-card)] animate-fade-up">
       <button onClick={onBack} className="inline-flex items-center gap-1.5 text-sm bg-white text-slate-700 ring-1 ring-slate-200 rounded-xl shadow-sm font-semibold px-3 py-1.5 hover:border-tg hover:text-tg-dark transition mb-4">
-        &#8592; Back
+        &#8592; {t('botSetup.back')}
       </button>
-      <h2 className="text-lg font-bold tracking-[-0.01em] text-slate-900 mb-1">Connect Your Telegram Bot</h2>
+      <h2 className="text-lg font-bold tracking-[-0.01em] text-slate-900 mb-1">{t('botSetup.title')}</h2>
       <p className="text-sm text-slate-500 mb-5">
-        You'll need a Bot Token from <strong className="text-slate-700">@BotFather</strong>. If you don't have one, follow the instructions below.
+        {t('botSetup.introBefore')}<strong className="text-slate-700">@BotFather</strong>{t('botSetup.introAfter')}
       </p>
 
       {/* Collapsible instructions */}
@@ -52,7 +54,7 @@ export default function BotSetupCard({ user, ssoPayload, onConnected, onBack }) 
         onClick={() => setShowInstructions(!showInstructions)}
         className="flex items-center justify-between w-full px-3.5 py-3 bg-slate-50 rounded-xl ring-1 ring-slate-200/70 text-sm text-slate-700 font-semibold hover:bg-slate-100 transition mb-4"
       >
-        <span>{showInstructions ? 'Hide' : 'Show'} setup instructions</span>
+        <span>{showInstructions ? t('botSetup.hideInstructions') : t('botSetup.showInstructions')}</span>
         <ChevronDown open={showInstructions} />
       </button>
 
@@ -72,14 +74,14 @@ export default function BotSetupCard({ user, ssoPayload, onConnected, onBack }) 
             ))}
           </div>
           <div className="flex items-start gap-2 mt-4 pt-3 border-t border-tg/15 text-xs text-tg-dark">
-            <span>Already have a bot? Message <strong>@BotFather</strong> and send <code className="bg-white/70 ring-1 ring-tg/10 px-1 rounded">/mybots</code>.</span>
+            <span>{t('botSetup.alreadyHaveBefore')}<strong>@BotFather</strong>{t('botSetup.alreadyHaveMiddle')}<code className="bg-white/70 ring-1 ring-tg/10 px-1 rounded">/mybots</code>.</span>
           </div>
         </div>
       )}
 
       {/* Token input */}
       <div className="mb-4">
-        <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">Bot Token</label>
+        <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">{t('botSetup.tokenLabel')}</label>
         <div className="relative">
           <input
             type={tokenVisible ? 'text' : 'password'}
@@ -95,7 +97,7 @@ export default function BotSetupCard({ user, ssoPayload, onConnected, onBack }) 
             type="button"
             className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500 hover:text-tg-dark px-2 py-1 transition"
           >
-            {tokenVisible ? 'Hide' : 'Show'}
+            {tokenVisible ? t('botSetup.hide') : t('botSetup.show')}
           </button>
         </div>
         {errorMsg && (
@@ -111,7 +113,7 @@ export default function BotSetupCard({ user, ssoPayload, onConnected, onBack }) 
         disabled={connecting}
         className="inline-flex items-center justify-center gap-2 w-full h-11 px-5 bg-gradient-to-r from-tg to-tg-dark text-white text-sm font-semibold rounded-xl shadow-[var(--shadow-glow-tg)] hover:brightness-105 transition disabled:opacity-60"
       >
-        {connecting ? <><Loader /> Validating & connecting...</> : <><TelegramIcon size={18} /> Connect Bot</>}
+        {connecting ? <><Loader /> {t('botSetup.validating')}</> : <><TelegramIcon size={18} /> {t('botSetup.connectBot')}</>}
       </button>
     </div>
   );

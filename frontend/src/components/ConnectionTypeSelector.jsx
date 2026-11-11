@@ -1,12 +1,14 @@
 import { PhoneIcon } from './Icons';
+import { useT } from '../i18n/I18nContext';
 
 export default function ConnectionTypeSelector({ onSelectBot, onSelectPhone, showBotOption = true, showPhoneOption = true }) {
+  const t = useT();
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-bold text-slate-900 tracking-[-0.01em] mb-1">Get Started</h2>
+        <h2 className="text-xl font-bold text-slate-900 tracking-[-0.01em] mb-1">{t('connType.title')}</h2>
         <p className="text-sm text-slate-500">
-          Choose how you'd like to connect Telegram to this location.
+          {t('connType.subtitle')}
         </p>
       </div>
 
@@ -30,17 +32,17 @@ export default function ConnectionTypeSelector({ onSelectBot, onSelectPhone, sho
                 </svg>
               </div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-tg-dark bg-tg-light ring-1 ring-tg/15 px-2.5 py-1 rounded-full">
-                Recommended
+                {t('connType.recommended')}
               </span>
             </div>
             <div>
-              <div className="font-bold text-slate-900 text-[15px] tracking-[-0.01em] mb-1">Telegram Bot</div>
+              <div className="font-bold text-slate-900 text-[15px] tracking-[-0.01em] mb-1">{t('connType.botTitle')}</div>
               <div className="text-[13px] text-slate-500 leading-relaxed">
-                Best for customer support and automated replies. Customers message your business bot.
+                {t('connType.botDesc')}
               </div>
             </div>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-tg-dark opacity-0 group-hover:opacity-100 transition-opacity">
-              Set up in seconds →
+              {t('connType.botCta')}
             </div>
           </button>
         )}
@@ -55,17 +57,17 @@ export default function ConnectionTypeSelector({ onSelectBot, onSelectPhone, sho
                 <PhoneIcon size={22} className="text-tg group-hover:text-white transition-colors" />
               </div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 bg-slate-50 ring-1 ring-slate-200 px-2.5 py-1 rounded-full">
-                Personal
+                {t('connType.personal')}
               </span>
             </div>
             <div>
-              <div className="font-bold text-slate-900 text-[15px] tracking-[-0.01em] mb-1">Phone Number</div>
+              <div className="font-bold text-slate-900 text-[15px] tracking-[-0.01em] mb-1">{t('connType.phoneTitle')}</div>
               <div className="text-[13px] text-slate-500 leading-relaxed">
-                Connect your personal Telegram account. Customers message you directly.
+                {t('connType.phoneDesc')}
               </div>
             </div>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-tg-dark opacity-0 group-hover:opacity-100 transition-opacity">
-              Connect now →
+              {t('connType.phoneCta')}
             </div>
           </button>
         )}

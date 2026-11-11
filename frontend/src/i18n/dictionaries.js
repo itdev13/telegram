@@ -39,6 +39,37 @@ const en = {
   // Get started / connection selector
   'getStarted.title': 'Get Started',
   'getStarted.subtitle': "Choose how you'd like to connect Telegram to this location.",
+
+  // App-level notices
+  'app.phoneExpiredTitle': 'Action needed: reconnect your Telegram phone',
+  'app.phoneExpiredBody': "Due to a temporary glitch on Telegram's side, some phone connections were disconnected. Please reconnect your phone number to resume syncing private messages. We're working closely with the Telegram team to ensure this doesn't happen again. You can reconnect under “Add another connection” below.",
+  'app.phoneExpiredBodyDisc': "Due to a temporary glitch on Telegram's side, some phone connections were disconnected. Please reconnect your phone number below to resume syncing private messages. We're working closely with the Telegram team to ensure this doesn't happen again.",
+
+  // How it works
+  'howto.twoWayTitle': 'Two-Way Messaging',
+  'howto.flow1': 'Customer sends a message on Telegram',
+  'howto.flow2': 'TeleSync syncs it to your inbox',
+  'howto.flow3': 'Your team replies from the inbox',
+  'howto.flow4': 'Customer gets the reply on Telegram',
+  'howto.automationsTitle': 'Workflow Automations',
+  'howto.automationsDesc': 'Build powerful automations with Telegram triggers and actions inside your workflows.',
+  'howto.triggersCount': '12 Triggers',
+  'howto.actionsCount': '13 Actions',
+  'howto.trigger1': 'New message received',
+  'howto.trigger2': 'New subscriber',
+  'howto.trigger3': 'Bot command (/start, /help)',
+  'howto.trigger4': 'Media received (photo, file)',
+  'howto.trigger5': 'Contact replied after silence',
+  'howto.trigger6': 'Message delivery failed',
+  'howto.action1': 'Send message, photo, or file',
+  'howto.action2': 'Send message with buttons',
+  'howto.action3': 'Send via phone account',
+  'howto.action4': 'Send to groups',
+  'howto.action5': 'React, pin, edit, delete',
+  'howto.action6': 'Generate invite links',
+  'howto.pricingHintPre': 'Pay-as-you-go pricing starting at',
+  'howto.pricingHintPrice': '$0.01/message',
+  'howto.pricingHintPost': '— connect to view full pricing details.',
 };
 
 // Until professionally reviewed, non-English dictionaries carry the keys that

@@ -1,9 +1,11 @@
 import { useState, useRef } from 'react';
+import { useT } from '../i18n/I18nContext';
 
 const CALENDAR_URL = 'https://calendar.app.google/gaZfdYSQZfSj6uMg9';
 const WHATSAPP_URL = 'https://chat.whatsapp.com/Go5WODTAXAf2ZeCfpBI6bG?s=cl&p=a&iam=2';
 
 export default function SupportTab({ user, ssoPayload }) {
+  const t = useT();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -27,7 +29,7 @@ export default function SupportTab({ user, ssoPayload }) {
     setFormData({ ...formData, email });
     if (emailError) setEmailError('');
     if (email && !validateEmail(email)) {
-      setEmailError('Please enter a valid email address');
+      setEmailError(t('support.invalidEmail'));
     }
   };
 
@@ -36,17 +38,17 @@ export default function SupportTab({ user, ssoPayload }) {
     const total = fileList.length + selected.length;
 
     if (total > 5) {
-      alert('Maximum 5 images allowed');
+      alert(t('support.maxImages'));
       return;
     }
 
     const valid = selected.filter((file) => {
       if (file.size > 5 * 1024 * 1024) {
-        alert(`${file.name} exceeds 5MB limit`);
+        alert(t('support.fileTooLarge', { name: file.name }));
         return false;
       }
       if (!file.type.startsWith('image/')) {
-        alert(`${file.name} is not an image`);
+        alert(t('support.fileNotImage', { name: file.name }));
         return false;
       }
       return true;
@@ -67,11 +69,11 @@ export default function SupportTab({ user, ssoPayload }) {
 
   const handleSubmit = async () => {
     if (!formData.email || !formData.subject || !formData.message) {
-      alert('Please fill in all required fields');
+      alert(t('support.fillRequired'));
       return;
     }
     if (!validateEmail(formData.email)) {
-      setEmailError('Please enter a valid email address');
+      setEmailError(t('support.invalidEmail'));
       return;
     }
 
@@ -101,14 +103,14 @@ export default function SupportTab({ user, ssoPayload }) {
 
       if (!res.ok) {
         const err = await res.json().catch(() => null);
-        throw new Error(err?.error || 'Failed to submit ticket');
+        throw new Error(err?.error || t('support.submitFailed'));
       }
 
       const data = await res.json();
 
       setResult({
         success: true,
-        message: data.message || 'Support ticket submitted successfully!',
+        message: data.message || t('support.submitSuccess'),
       });
 
       // Reset form
@@ -119,7 +121,7 @@ export default function SupportTab({ user, ssoPayload }) {
     } catch (error) {
       setResult({
         success: false,
-        message: error.message || 'Failed to submit support ticket. Please try again.',
+        message: error.message || t('support.submitError'),
       });
     } finally {
       setSubmitting(false);
@@ -138,8 +140,8 @@ export default function SupportTab({ user, ssoPayload }) {
           </svg>
         </div>
         <div>
-          <h2 className="text-lg font-bold tracking-[-0.01em] text-slate-900">Support</h2>
-          <p className="text-xs text-slate-500">Need help? Send us a message and we'll get back to you</p>
+          <h2 className="text-lg font-bold tracking-[-0.01em] text-slate-900">{t('support.title')}</h2>
+          <p className="text-xs text-slate-500">{t('support.subtitle')}</p>
         </div>
       </div>
 
@@ -152,15 +154,15 @@ export default function SupportTab({ user, ssoPayload }) {
             </svg>
           </div>
           <div className="flex-1">
-            <h3 className="font-bold tracking-[-0.01em] text-slate-900 text-sm">Join our WhatsApp community</h3>
-            <p className="text-xs text-slate-500 mt-1 mb-3">Get quick help and updates from our team and other users.</p>
+            <h3 className="font-bold tracking-[-0.01em] text-slate-900 text-sm">{t('support.whatsappTitle')}</h3>
+            <p className="text-xs text-slate-500 mt-1 mb-3">{t('support.whatsappBody')}</p>
             <a
               href={WHATSAPP_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-2 h-11 px-5 bg-gradient-to-r from-emerald-500 to-green-600 text-white text-sm font-semibold rounded-xl shadow-sm hover:brightness-105 transition"
             >
-              Join now
+              {t('support.joinNow')}
             </a>
           </div>
         </div>
@@ -172,13 +174,13 @@ export default function SupportTab({ user, ssoPayload }) {
           {/* Name */}
           <div>
             <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">
-              Your Name <span className="text-slate-400 font-normal">(Optional)</span>
+              {t('support.nameLabel')} <span className="text-slate-400 font-normal">{t('support.optional')}</span>
             </label>
             <input
               type="text"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="John Doe"
+              placeholder={t('support.namePlaceholder')}
               className="w-full h-11 px-3.5 rounded-xl bg-white ring-1 ring-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-tg/40 focus:border-tg transition"
             />
           </div>
@@ -186,7 +188,7 @@ export default function SupportTab({ user, ssoPayload }) {
           {/* Email */}
           <div>
             <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">
-              Email Address <span className="text-red-500">*</span>
+              {t('support.emailLabel')} <span className="text-red-500">*</span>
             </label>
             <input
               type="email"
@@ -194,7 +196,7 @@ export default function SupportTab({ user, ssoPayload }) {
               onChange={handleEmailChange}
               onBlur={() => {
                 if (formData.email && !validateEmail(formData.email)) {
-                  setEmailError('Please enter a valid email address');
+                  setEmailError(t('support.invalidEmail'));
                 }
               }}
               placeholder="your@email.com"
@@ -217,13 +219,13 @@ export default function SupportTab({ user, ssoPayload }) {
           {/* Subject */}
           <div>
             <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">
-              Subject <span className="text-red-500">*</span>
+              {t('support.subjectLabel')} <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
               value={formData.subject}
               onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-              placeholder="What do you need help with?"
+              placeholder={t('support.subjectPlaceholder')}
               className="w-full h-11 px-3.5 rounded-xl bg-white ring-1 ring-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-tg/40 focus:border-tg transition"
             />
           </div>
@@ -231,12 +233,12 @@ export default function SupportTab({ user, ssoPayload }) {
           {/* Message */}
           <div>
             <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">
-              Message <span className="text-red-500">*</span>
+              {t('support.messageLabel')} <span className="text-red-500">*</span>
             </label>
             <textarea
               value={formData.message}
               onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-              placeholder="Describe your issue or question in detail..."
+              placeholder={t('support.messagePlaceholder')}
               rows={5}
               className="w-full px-3.5 py-3 min-h-[120px] rounded-xl bg-white ring-1 ring-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-tg/40 focus:border-tg transition resize-y"
             />
@@ -245,14 +247,14 @@ export default function SupportTab({ user, ssoPayload }) {
           {/* Image Upload */}
           <div>
             <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">
-              Attachments <span className="text-slate-400 font-normal">(Optional — Max 5 images, 5MB each)</span>
+              {t('support.attachmentsLabel')} <span className="text-slate-400 font-normal">{t('support.attachmentsHint')}</span>
             </label>
             <div className="flex flex-wrap gap-2.5 mb-2">
               {previews.map((preview, i) => (
                 <div key={i} className="relative w-20 h-20 rounded-xl ring-1 ring-slate-200 overflow-hidden group">
                   <img
                     src={preview}
-                    alt={`Attachment ${i + 1}`}
+                    alt={t('support.attachmentAlt', { num: i + 1 })}
                     className="w-full h-full object-cover cursor-pointer"
                     onClick={() => setPreviewImage(preview)}
                   />
@@ -270,7 +272,7 @@ export default function SupportTab({ user, ssoPayload }) {
                   className="w-20 h-20 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center gap-0.5 hover:border-tg hover:bg-tg-light transition cursor-pointer"
                 >
                   <span className="text-xl">📷</span>
-                  <span className="text-[10px] text-slate-500">Upload</span>
+                  <span className="text-[10px] text-slate-500">{t('support.upload')}</span>
                 </button>
               )}
             </div>
@@ -282,7 +284,7 @@ export default function SupportTab({ user, ssoPayload }) {
               onChange={handleFileChange}
               className="hidden"
             />
-            <p className="text-[11px] text-slate-400">💡 Click on uploaded images to preview them</p>
+            <p className="text-[11px] text-slate-400">💡 {t('support.previewHint')}</p>
           </div>
 
           {/* Submit */}
@@ -298,7 +300,7 @@ export default function SupportTab({ user, ssoPayload }) {
             <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
             </svg>
-            {submitting ? 'Sending...' : 'Submit Support Ticket'}
+            {submitting ? t('support.sending') : t('support.submitButton')}
           </button>
         </div>
       </div>
