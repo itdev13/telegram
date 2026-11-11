@@ -25,6 +25,12 @@ class GramJsService {
     this.apiHash = apiHash;
     this.disabled = !apiId || !apiHash;
 
+    // In-memory pending QR-login sessions, keyed by locationId. QR login is a
+    // long-lived flow (we hold an authorized-but-not-signed-in client open while
+    // the user scans), so unlike code login it can't be serialized to Mongo and
+    // reconnected per request — the client must stay alive in this process.
+    this._qrSessions = new Map();
+
     console.log(`[GramJS] initialized | billing gate: ${this.billing ? 'ENABLED' : 'DISABLED (billingService missing)'}`);
   }
 
@@ -226,6 +232,212 @@ class GramJsService {
     }
   }
 
+  // ── QR Login ─────────────────────────────────────────
+  //
+  // Lets the user authorize a new session by scanning a QR code with an
+  // already-logged-in Telegram app (Settings → Devices → Add Device), instead
+  // of receiving a code. Solves the "login code never arrives" case (virtual
+  // numbers, in-app-only delivery with no SMS fallback, etc).
+  //
+  // Flow:
+  //   startQrLogin  → opens a client, exports a login token, returns a
+  //                   tg://login?token=... URL (base64url) for the frontend to
+  //                   render as a QR code. Client is kept open in _qrSessions.
+  //   getQrStatus   → the frontend polls this. We re-export the token to detect
+  //                   acceptance: once the user scans+confirms, Telegram returns
+  //                   LoginTokenSuccess (or LoginTokenMigrateTo for a DC switch),
+  //                   and we finish sign-in. If the token expired we hand back a
+  //                   fresh one. If the account has a cloud password we return
+  //                   'password' and wait for submitQrPassword.
+  //   submitQrPassword → completes 2FA for a QR login.
+
+  _qrTokenToUrl(token) {
+    // token is a Buffer; tg:// login URLs use unpadded base64url.
+    const b64 = Buffer.from(token).toString('base64')
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return `tg://login?token=${b64}`;
+  }
+
+  async _cleanupQrSession(locationId) {
+    const session = this._qrSessions.get(locationId);
+    if (!session) return;
+    this._qrSessions.delete(locationId);
+    if (session.timeout) clearTimeout(session.timeout);
+    try {
+      if (session.client) await session.client.destroy();
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async startQrLogin(locationId) {
+    if (this.disabled) throw new Error('Phone login is not configured');
+
+    // Drop any previous QR attempt for this location.
+    await this._cleanupQrSession(locationId);
+
+    const client = new TelegramClient(new StringSession(''), this.apiId, this.apiHash, {
+      connectionRetries: 5,
+    });
+    await client.connect();
+
+    const result = await client.invoke(
+      new Api.auth.ExportLoginToken({
+        apiId: this.apiId,
+        apiHash: this.apiHash,
+        exceptIds: [],
+      }),
+    );
+
+    if (result instanceof Api.auth.LoginToken) {
+      const session = {
+        client,
+        createdAt: Date.now(),
+        // Auto-expire the whole attempt after 5 minutes of inactivity.
+        timeout: setTimeout(() => this._cleanupQrSession(locationId), 5 * 60 * 1000),
+      };
+      this._qrSessions.set(locationId, session);
+
+      console.log(`[QR] Login token issued for location ${locationId}, expires in ${result.expires}s`);
+      return {
+        url: this._qrTokenToUrl(result.token),
+        expires: result.expires, // unix timestamp
+      };
+    }
+
+    // Already-accepted on export is unusual here but handle it defensively.
+    await client.destroy();
+    throw new Error('Unexpected QR login state. Please try again.');
+  }
+
+  async getQrStatus(locationId) {
+    const session = this._qrSessions.get(locationId);
+    if (!session) {
+      return { status: 'expired' };
+    }
+    if (session.awaiting2FA) {
+      return { status: 'password' };
+    }
+
+    const { client } = session;
+
+    try {
+      const result = await client.invoke(
+        new Api.auth.ExportLoginToken({
+          apiId: this.apiId,
+          apiHash: this.apiHash,
+          exceptIds: [],
+        }),
+      );
+
+      // Still waiting for the user to scan — hand back the (possibly refreshed) token.
+      if (result instanceof Api.auth.LoginToken) {
+        return {
+          status: 'waiting',
+          url: this._qrTokenToUrl(result.token),
+          expires: result.expires,
+        };
+      }
+
+      // The user scanned on a session living in another data center — re-import
+      // the token against that DC to finish. _switchDC is GramJS's internal DC
+      // switcher; guard it so a build/version mismatch degrades gracefully
+      // instead of crashing the poll.
+      if (result instanceof Api.auth.LoginTokenMigrateTo) {
+        if (typeof client._switchDC === 'function') {
+          await client._switchDC(result.dcId);
+        } else {
+          console.error('[QR] client._switchDC unavailable — cannot migrate DC');
+          await this._cleanupQrSession(locationId);
+          const err = new Error('QR login needs a data-center switch this build does not support. Please use the phone number or bot connection.');
+          err.statusCode = 400;
+          throw err;
+        }
+        const migrated = await client.invoke(
+          new Api.auth.ImportLoginToken({ token: result.token }),
+        );
+        return await this._finishQrLogin(locationId, session, migrated);
+      }
+
+      // Scanned and confirmed on the same DC.
+      if (result instanceof Api.auth.LoginTokenSuccess) {
+        return await this._finishQrLogin(locationId, session, result);
+      }
+
+      return { status: 'waiting' };
+    } catch (error) {
+      if (error.message?.includes('SESSION_PASSWORD_NEEDED')) {
+        // Account has a cloud password — pause and wait for submitQrPassword.
+        session.awaiting2FA = true;
+        return { status: 'password' };
+      }
+      // Token expired on Telegram's side — tell the frontend to restart.
+      if (error.message?.includes('AUTH_TOKEN_EXPIRED')) {
+        await this._cleanupQrSession(locationId);
+        return { status: 'expired' };
+      }
+      console.error(`[QR] getQrStatus error for ${locationId}: ${error.message}`);
+      throw error;
+    }
+  }
+
+  // Shared tail once Telegram reports the token accepted (result carries the
+  // Authorization). Completes auth and tears down the QR session.
+  async _finishQrLogin(locationId, session, result) {
+    const authorization = result?.authorization || result;
+    if (authorization instanceof Api.auth.AuthorizationSignUpRequired) {
+      await this._cleanupQrSession(locationId);
+      const err = new Error('This Telegram account needs to finish sign-up first.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const { client } = session;
+    // Hand the live, now-authorized client to the shared completion path, then
+    // forget the QR session (without destroying the client twice).
+    this._qrSessions.delete(locationId);
+    if (session.timeout) clearTimeout(session.timeout);
+
+    const connected = await this._completeAuth(client, locationId, null);
+    console.log(`[QR] Login completed for location ${locationId}`);
+    return { status: 'success', ...connected };
+  }
+
+  async submitQrPassword(locationId, password) {
+    const session = this._qrSessions.get(locationId);
+    if (!session || !session.awaiting2FA) {
+      const err = new Error('No pending QR 2FA session. Please start over.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const { client } = session;
+    try {
+      const passwordResult = await client.invoke(new Api.account.GetPassword());
+      const passwordCheck = await computeCheck(passwordResult, password);
+      await client.invoke(new Api.auth.CheckPassword({ password: passwordCheck }));
+
+      this._qrSessions.delete(locationId);
+      if (session.timeout) clearTimeout(session.timeout);
+
+      const connected = await this._completeAuth(client, locationId, null);
+      console.log(`[QR] Login completed (with 2FA) for location ${locationId}`);
+      return { status: 'success', ...connected };
+    } catch (error) {
+      if (error.message?.includes('PASSWORD_HASH_INVALID')) {
+        const err = new Error('Incorrect password');
+        err.statusCode = 401;
+        throw err;
+      }
+      throw error;
+    }
+  }
+
+  async cancelQrLogin(locationId) {
+    await this._cleanupQrSession(locationId);
+    return { cancelled: true };
+  }
+
   async _completeAuth(client, locationId, phoneNumber) {
     // Read transfer intent before we delete the auth session below.
     const authSession = await PhoneAuthSession.findOne({ locationId }).select('transferFromLocationId').lean();
@@ -234,6 +446,12 @@ class GramJsService {
     const me = await client.getMe();
     const finalSession = client.session.save();
     const encryptedSession = this.crypto.encrypt(finalSession);
+
+    // QR login doesn't know the phone number up front — derive it from the
+    // signed-in account (prefixed with '+' to match the code-login format).
+    if (!phoneNumber) {
+      phoneNumber = me.phone ? (String(me.phone).startsWith('+') ? me.phone : `+${me.phone}`) : '';
+    }
 
     // Destroy the auth client BEFORE ConnectionManager creates a new one
     // (two clients sharing the same auth key causes AUTH_KEY_DUPLICATED)

@@ -163,6 +163,51 @@ function createSettingsRouter(settingsService, gramJsService, ssoMiddleware) {
     }
   });
 
+  // ── QR login ──────────────────────────────────────────
+  // POST /settings/:locationId/phone/qr/start — issue a QR login token
+  router.post('/:locationId/phone/qr/start', phoneAuthLimiter, async (req, res) => {
+    try {
+      const result = await gramJsService.startQrLogin(req.params.locationId);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      res.status(error.statusCode || 500).json({ error: error.message });
+    }
+  });
+
+  // GET /settings/:locationId/phone/qr/status — poll for scan/acceptance
+  router.get('/:locationId/phone/qr/status', async (req, res) => {
+    try {
+      const result = await gramJsService.getQrStatus(req.params.locationId);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      res.status(error.statusCode || 500).json({ error: error.message });
+    }
+  });
+
+  // POST /settings/:locationId/phone/qr/2fa — submit cloud password for a QR login
+  router.post('/:locationId/phone/qr/2fa', async (req, res) => {
+    const { password } = req.body;
+    if (!password || typeof password !== 'string') {
+      return res.status(400).json({ error: 'password is required and must be a string' });
+    }
+    try {
+      const result = await gramJsService.submitQrPassword(req.params.locationId, password);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      res.status(error.statusCode || 500).json({ error: error.message });
+    }
+  });
+
+  // POST /settings/:locationId/phone/qr/cancel — abandon a pending QR login
+  router.post('/:locationId/phone/qr/cancel', async (req, res) => {
+    try {
+      const result = await gramJsService.cancelQrLogin(req.params.locationId);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      res.status(error.statusCode || 500).json({ error: error.message });
+    }
+  });
+
   // DELETE /settings/:locationId/phone/disconnect
   router.delete('/:locationId/phone/disconnect', async (req, res) => {
     try {

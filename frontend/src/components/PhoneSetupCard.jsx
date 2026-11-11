@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import QRCode from 'qrcode';
 import { AlertCircle, Loader } from './Icons';
 import { api } from '../api';
 
@@ -6,10 +7,17 @@ export default function PhoneSetupCard({ user, ssoPayload, onConnected, onBack }
   const [phoneNumber, setPhoneNumber] = useState('');
   const [phoneCode, setPhoneCode] = useState('');
   const [twoFaPassword, setTwoFaPassword] = useState('');
-  const [step, setStep] = useState('input'); // input | code | 2fa | connecting
+  const [step, setStep] = useState('input'); // input | code | 2fa | qr | connecting
   const [errorMsg, setErrorMsg] = useState('');
   const [transferConflict, setTransferConflict] = useState(null); // { fromLocationId, displayName, telegramUsername, phoneNumber }
   const [transferring, setTransferring] = useState(false);
+
+  // QR login state
+  const [qrDataUrl, setQrDataUrl] = useState('');     // rendered QR image (data: URI)
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qr2fa, setQr2fa] = useState(false);          // account needs cloud password
+  const qrPollRef = useRef(null);                     // polling interval id
+  const qrActiveRef = useRef(false);                  // guards against stale async after unmount/leave
 
   const sendCodeRequest = async ({ confirmTransfer = false } = {}) => {
     return api.call('POST', `/settings/${user.locationId}/phone/send-code`, ssoPayload, {
@@ -97,10 +105,127 @@ export default function PhoneSetupCard({ user, ssoPayload, onConnected, onBack }
     }
   };
 
+  // ── QR login ──────────────────────────────────────────
+  const renderQr = useCallback(async (url) => {
+    try {
+      const dataUrl = await QRCode.toDataURL(url, {
+        width: 240,
+        margin: 1,
+        color: { dark: '#0f172a', light: '#ffffff' },
+      });
+      if (qrActiveRef.current) setQrDataUrl(dataUrl);
+    } catch {
+      /* ignore render errors; status poll will recover/expire */
+    }
+  }, []);
+
+  const stopQrPolling = useCallback(() => {
+    if (qrPollRef.current) {
+      clearInterval(qrPollRef.current);
+      qrPollRef.current = null;
+    }
+  }, []);
+
+  const pollQrStatus = useCallback(async () => {
+    try {
+      const res = await api.call('GET', `/settings/${user.locationId}/phone/qr/status`, ssoPayload);
+      const data = res.data || {};
+      if (!qrActiveRef.current) return;
+
+      if (data.status === 'waiting') {
+        if (data.url) renderQr(data.url); // token may have refreshed
+        return;
+      }
+      if (data.status === 'password') {
+        setQr2fa(true);
+        return;
+      }
+      if (data.status === 'success' && data.connected) {
+        stopQrPolling();
+        qrActiveRef.current = false;
+        onConnected(data.user);
+        return;
+      }
+      if (data.status === 'expired') {
+        stopQrPolling();
+        setErrorMsg('QR code expired. Generating a new one…');
+        startQrLogin(); // eslint-disable-line no-use-before-define
+        return;
+      }
+    } catch (err) {
+      if (!qrActiveRef.current) return;
+      setErrorMsg(err.message || 'QR login failed. Please try again.');
+    }
+  }, [user.locationId, ssoPayload, renderQr, stopQrPolling, onConnected]);
+
+  const startQrLogin = useCallback(async () => {
+    setErrorMsg('');
+    setQr2fa(false);
+    setQrDataUrl('');
+    setQrLoading(true);
+    setStep('qr');
+    qrActiveRef.current = true;
+    stopQrPolling();
+    try {
+      const res = await api.call('POST', `/settings/${user.locationId}/phone/qr/start`, ssoPayload);
+      const data = res.data || {};
+      if (data.url) await renderQr(data.url);
+      setQrLoading(false);
+      // Poll for scan/acceptance every 2.5s.
+      qrPollRef.current = setInterval(pollQrStatus, 2500);
+    } catch (err) {
+      setQrLoading(false);
+      setErrorMsg(err.message || 'Could not start QR login');
+      setStep('input');
+      qrActiveRef.current = false;
+    }
+  }, [user.locationId, ssoPayload, renderQr, pollQrStatus, stopQrPolling]);
+
+  const handleQrPassword = async () => {
+    if (!twoFaPassword.trim()) { setErrorMsg('Enter your 2FA password'); return; }
+    setErrorMsg('');
+    setStep('connecting');
+    stopQrPolling();
+    try {
+      const result = await api.call('POST', `/settings/${user.locationId}/phone/qr/2fa`, ssoPayload, {
+        password: twoFaPassword,
+      });
+      if (result.data?.connected) {
+        qrActiveRef.current = false;
+        onConnected(result.data.user);
+      }
+    } catch (err) {
+      setErrorMsg(err.message || 'Incorrect password');
+      setStep('qr');
+      // resume polling in case they retry
+      qrPollRef.current = setInterval(pollQrStatus, 2500);
+    }
+  };
+
+  const cancelQr = useCallback(() => {
+    qrActiveRef.current = false;
+    stopQrPolling();
+    setQrDataUrl('');
+    setQr2fa(false);
+    setStep('input');
+    // Best-effort server cleanup; ignore result.
+    api.call('POST', `/settings/${user.locationId}/phone/qr/cancel`, ssoPayload).catch(() => {});
+  }, [user.locationId, ssoPayload, stopQrPolling]);
+
+  // Clean up polling if the card unmounts mid-flow.
+  useEffect(() => () => {
+    qrActiveRef.current = false;
+    if (qrPollRef.current) clearInterval(qrPollRef.current);
+  }, []);
+
   return (
     <div className="bg-white rounded-2xl p-6 ring-1 ring-slate-200/70 shadow-[var(--shadow-card)] animate-fade-up">
       <button
-        onClick={() => { onBack(); setStep('input'); setErrorMsg(''); }}
+        onClick={() => {
+          // Tear down any in-flight QR session before leaving.
+          if (step === 'qr') { qrActiveRef.current = false; stopQrPolling(); api.call('POST', `/settings/${user.locationId}/phone/qr/cancel`, ssoPayload).catch(() => {}); }
+          onBack(); setStep('input'); setErrorMsg('');
+        }}
         className="inline-flex items-center gap-1.5 text-sm bg-white text-slate-700 ring-1 ring-slate-200 rounded-xl shadow-sm font-semibold px-3 py-1.5 hover:border-tg hover:text-tg-dark transition mb-4"
       >
         &#8592; Back
@@ -127,6 +252,99 @@ export default function PhoneSetupCard({ user, ssoPayload, onConnected, onBack }
           <button onClick={handleSendCode} className="w-full h-11 px-5 bg-gradient-to-r from-tg to-tg-dark text-white rounded-xl text-sm font-semibold shadow-[var(--shadow-glow-tg)] hover:brightness-105 transition">
             Send Code
           </button>
+
+          {/* Divider */}
+          <div className="flex items-center gap-3 my-4">
+            <div className="flex-1 h-px bg-slate-200" />
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">or</span>
+            <div className="flex-1 h-px bg-slate-200" />
+          </div>
+
+          {/* QR login — no code needed, works when SMS/app codes don't arrive */}
+          <button
+            onClick={startQrLogin}
+            className="w-full h-11 px-5 bg-white text-slate-700 ring-1 ring-slate-200 rounded-xl text-sm font-semibold shadow-sm hover:border-tg hover:text-tg-dark transition inline-flex items-center justify-center gap-2"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h3m3 0h-3m0 0v3m0-6v3" />
+            </svg>
+            Log in via QR code
+          </button>
+          <p className="text-[12px] text-slate-400 mt-2 text-center">
+            No code arriving? Scan a QR with your phone instead.
+          </p>
+        </>
+      )}
+
+      {step === 'qr' && (
+        <>
+          {qr2fa ? (
+            <>
+              <p className="text-sm text-slate-500 mb-5">
+                Almost there — your account has two-factor authentication. Enter your cloud password to finish.
+              </p>
+              <div className="mb-4">
+                <label className="text-[13px] font-semibold text-slate-700 mb-1.5 block">2FA Password</label>
+                <input
+                  type="password"
+                  placeholder="Your cloud password"
+                  value={twoFaPassword}
+                  onChange={(e) => { setTwoFaPassword(e.target.value); setErrorMsg(''); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleQrPassword(); }}
+                  autoFocus
+                  className={`w-full h-11 px-3.5 rounded-xl bg-white ring-1 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition ${errorMsg ? 'ring-red-300 focus:ring-red-400/40' : 'ring-slate-200 focus:ring-tg/40 focus:border-tg'}`}
+                />
+                {errorMsg && <div className="flex items-center gap-1.5 mt-2 text-sm text-red-600"><AlertCircle /><span>{errorMsg}</span></div>}
+              </div>
+              <button onClick={handleQrPassword} className="w-full h-11 px-5 bg-gradient-to-r from-tg to-tg-dark text-white rounded-xl text-sm font-semibold shadow-[var(--shadow-glow-tg)] hover:brightness-105 transition">
+                Submit Password
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-slate-500 mb-5">
+                Scan this code with the Telegram app on your phone to connect — no verification code needed.
+              </p>
+              <div className="flex flex-col items-center">
+                <div className="w-[248px] h-[248px] rounded-2xl ring-1 ring-slate-200 bg-white flex items-center justify-center overflow-hidden shadow-sm">
+                  {qrLoading || !qrDataUrl ? (
+                    <div className="flex flex-col items-center gap-2 text-slate-400">
+                      <Loader />
+                      <span className="text-xs">Generating QR…</span>
+                    </div>
+                  ) : (
+                    <img src={qrDataUrl} alt="Telegram login QR code" className="w-[240px] h-[240px]" />
+                  )}
+                </div>
+                {errorMsg && <div className="flex items-center gap-1.5 mt-3 text-sm text-red-600"><AlertCircle /><span>{errorMsg}</span></div>}
+              </div>
+
+              <ol className="mt-5 space-y-2.5">
+                {[
+                  'Open Telegram on your phone',
+                  'Go to Settings → Devices → Link Desktop Device',
+                  'Point your phone at this screen to confirm',
+                ].map((t, i) => (
+                  <li key={i} className="flex items-start gap-2.5 text-[13px] text-slate-600">
+                    <span className="shrink-0 w-5 h-5 rounded-full bg-tg-light text-tg-dark text-[11px] font-bold flex items-center justify-center mt-0.5">{i + 1}</span>
+                    {t}
+                  </li>
+                ))}
+              </ol>
+
+              <div className="flex items-center justify-center gap-1.5 mt-5 text-xs text-slate-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse-dot" />
+                Waiting for you to scan…
+              </div>
+
+              <button
+                onClick={cancelQr}
+                className="w-full h-11 mt-4 px-5 bg-white text-slate-700 ring-1 ring-slate-200 rounded-xl text-sm font-semibold shadow-sm hover:border-tg hover:text-tg-dark transition"
+              >
+                Use phone number instead
+              </button>
+            </>
+          )}
         </>
       )}
 
