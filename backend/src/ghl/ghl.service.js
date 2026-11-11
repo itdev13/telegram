@@ -23,6 +23,41 @@ class GhlService {
     return idMap;
   }
 
+  /**
+   * Fetch the sub-account's locale (e.g. "en_US", "ru_RU") from the CRM and map
+   * it to one of our supported UI language codes. OAuth exposes `locale` on
+   * GET /locations/:id (scope locations.readonly); the top-level `language`
+   * field is not available over OAuth, so we derive language from locale.
+   * Returns a 2-letter code (e.g. 'ru') or null if unknown/unsupported.
+   * Cached per location per process.
+   */
+  async getLocationLocale(locationId) {
+    if (this._localeCache && this._localeCache.has(locationId)) {
+      return this._localeCache.get(locationId);
+    }
+    if (!this._localeCache) this._localeCache = new Map();
+
+    try {
+      const res = await this._apiRequest(locationId, (token) =>
+        axios.get(`${this.apiBase}/locations/${locationId}`, {
+          headers: { Authorization: `Bearer ${token}`, Version: this.apiVersion },
+        }),
+      );
+      const locale = res?.data?.location?.locale || '';      // e.g. "ru_RU"
+      const base = String(locale).toLowerCase().split(/[_-]/)[0] || ''; // "ru"
+      // Only return codes we actually support in the UI; otherwise null so the
+      // frontend falls back to browser language / English.
+      const SUPPORTED = new Set(['en', 'es', 'pt', 'it', 'id', 'ar', 'fr', 'de', 'hi', 'he', 'zh']);
+      const lang = SUPPORTED.has(base) ? base : null;
+      this._localeCache.set(locationId, lang);
+      return lang;
+    } catch (err) {
+      console.warn(`[Locale] Could not fetch locale for ${locationId}: ${err.message}`);
+      this._localeCache.set(locationId, null);
+      return null;
+    }
+  }
+
   // ── API Request Wrapper (401 retry + 429 backoff) ───────────
 
   async _apiRequest(locationId, requestFn) {

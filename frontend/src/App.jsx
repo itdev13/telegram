@@ -14,9 +14,11 @@ import WorkflowsTab from './components/WorkflowsTab';
 import PricingTab from './components/PricingTab';
 import SupportTab from './components/SupportTab';
 import { Loader, AlertCircle, TelegramIcon } from './components/Icons';
+import { useI18n } from './i18n/I18nContext';
 
 export default function App() {
   const { user, loading: ssoLoading, error: ssoError, ssoPayload } = useSso();
+  const { applyDetectedLang } = useI18n();
   const [appState, setAppState] = useState('loading'); // loading | error | disconnected | connected
   const [botInfo, setBotInfo] = useState(null);
   const [phoneInfo, setPhoneInfo] = useState(null);
@@ -44,6 +46,22 @@ export default function App() {
     };
     fetchConfig();
   }, [user, ssoLoading, ssoError, ssoPayload]);
+
+  // Auto-pick the UI language from the CRM sub-account's locale (unless the user
+  // has already chosen one). Best-effort and non-blocking — failures are ignored.
+  useEffect(() => {
+    if (ssoLoading || ssoError || !user?.locationId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await api.call('GET', `/settings/${user.locationId}/locale`, ssoPayload);
+        if (!cancelled && res?.data?.lang) applyDetectedLang(res.data.lang);
+      } catch {
+        /* ignore — browser-language detection already applied as fallback */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user, ssoLoading, ssoError, ssoPayload, applyDetectedLang]);
 
   // ── Loading ──────────────────────────────────────
   if (appState === 'loading') {

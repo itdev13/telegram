@@ -3,10 +3,23 @@ const rateLimit = require('express-rate-limit');
 const Installation = require('../schemas/installation.schema');
 const PhoneAuthSession = require('../schemas/phone-auth-session.schema');
 
-function createSettingsRouter(settingsService, gramJsService, ssoMiddleware) {
+function createSettingsRouter(settingsService, gramJsService, ssoMiddleware, ghlService) {
   const router = Router();
 
   router.use(ssoMiddleware);
+
+  // GET /settings/:locationId/locale — the sub-account's preferred UI language,
+  // derived from the CRM location's `locale` (e.g. "ru_RU" → "ru"). Used by the
+  // frontend to auto-pick the language on first load. Returns { lang: 'ru'|null };
+  // null means "no supported match — fall back to browser language / English".
+  router.get('/:locationId/locale', async (req, res) => {
+    try {
+      const lang = ghlService ? await ghlService.getLocationLocale(req.params.locationId) : null;
+      res.json({ success: true, data: { lang: lang || null } });
+    } catch {
+      res.json({ success: true, data: { lang: null } });
+    }
+  });
 
   // Per-location rate limiter for phone auth
   const phoneAuthLimiter = rateLimit({

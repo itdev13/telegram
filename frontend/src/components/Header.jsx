@@ -1,17 +1,24 @@
 import { TelegramIcon } from './Icons';
 import { IS_DEV } from '../api';
+import { useT } from '../i18n/I18nContext';
+import LanguageSelector from './LanguageSelector';
 
 export default function Header({ botConnected, phoneConnected }) {
   const anyConnected = botConnected || phoneConnected;
+  const t = useT();
 
   return (
     <>
       {IS_DEV && (
         <div className="flex items-center gap-2 px-3.5 py-2 bg-orange-50 border border-orange-300 rounded-lg text-xs text-orange-800 mb-5">
           <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />
-          <span><strong>Dev Mode</strong> — SSO is mocked. API calls are simulated.</span>
+          <span><strong>{t('header.devMode')}</strong> — {t('header.devModeDesc')}</span>
         </div>
       )}
+      {/* Language selector, pinned to the top-right of the page. */}
+      <div className="flex justify-end mb-3">
+        <LanguageSelector />
+      </div>
       <div className="flex items-start justify-between mb-7 gap-4 flex-wrap">
         <div className="flex items-center gap-4">
           {/* Branded app tile: Telegram-blue gradient, paper-plane glyph, glow + top shine */}
@@ -30,7 +37,7 @@ export default function Header({ botConnected, phoneConnected }) {
               Telegram Messaging Connector
             </h1>
             <p className="text-[13.5px] text-slate-500 mt-1">
-              Two-way Telegram messaging, right inside your inbox.
+              {t('header.subtitle')}
             </p>
             <a
               href="https://telegram.vaultsuite.store/"
@@ -38,7 +45,7 @@ export default function Header({ botConnected, phoneConnected }) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-tg-dark hover:text-tg mt-2 transition-colors"
             >
-              Visit website &amp; learn more
+              {t('header.visitSite')}
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
               </svg>
@@ -48,7 +55,7 @@ export default function Header({ botConnected, phoneConnected }) {
         {anyConnected && (
           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 text-[13px] font-semibold ring-1 ring-emerald-200">
             <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse-dot" />
-            Connected
+            {t('header.connected')}
           </div>
         )}
       </div>

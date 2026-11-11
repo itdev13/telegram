@@ -139,7 +139,7 @@ async function bootstrap() {
 
   // Mount routers
   app.use('/auth', createAuthRouter(authService));
-  app.use('/settings', createSettingsRouter(settingsService, gramJsService, ssoMiddleware));
+  app.use('/settings', createSettingsRouter(settingsService, gramJsService, ssoMiddleware, ghlService));
   app.use(
     '/webhooks',
     webhookLimiter,

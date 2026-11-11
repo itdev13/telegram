@@ -3,14 +3,17 @@
  * disconnected Get-Started view, so the four tabs (Connections / Automations /
  * Pricing / Support) are always present and look identical in every state.
  */
+import { useT } from '../i18n/I18nContext';
+
 export const APP_TABS = [
-  { id: 'connections', label: 'Connections' },
-  { id: 'workflows', label: 'Automations' },
-  { id: 'pricing', label: 'Pricing' },
-  { id: 'support', label: '🆘 Support' },
+  { id: 'connections', key: 'tabs.connections' },
+  { id: 'workflows', key: 'tabs.automations' },
+  { id: 'pricing', key: 'tabs.pricing' },
+  { id: 'support', key: 'tabs.support', icon: '🆘' },
 ];
 
 export default function TabBar({ activeTab, onChange }) {
+  const t = useT();
   return (
     <div className="flex gap-1 p-1 bg-slate-100/80 rounded-xl ring-1 ring-slate-200/60">
       {APP_TABS.map((tab) => (
@@ -23,7 +26,7 @@ export default function TabBar({ activeTab, onChange }) {
               : 'text-slate-500 hover:text-slate-700'
           }`}
         >
-          {tab.label}
+          {tab.icon ? `${tab.icon} ` : ''}{t(tab.key)}
         </button>
       ))}
     </div>
