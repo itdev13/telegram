@@ -11,6 +11,7 @@ import CrossPromoBanner from './components/CrossPromoBanner';
 import UnlimitedUpgradeBanner from './components/UnlimitedUpgradeBanner';
 import TabBar from './components/TabBar';
 import WorkflowsTab from './components/WorkflowsTab';
+import HowItWorksTab from './components/HowItWorksTab';
 import PricingTab from './components/PricingTab';
 import SupportTab from './components/SupportTab';
 import { Loader, AlertCircle, TelegramIcon } from './components/Icons';
@@ -211,6 +212,7 @@ export default function App() {
       )}
 
       {/* Other tabs — available before connecting too */}
+      {!setupType && discTab === 'howto' && <div key="howto" className="animate-fade-up"><HowItWorksTab /></div>}
       {!setupType && discTab === 'workflows' && <div key="workflows" className="animate-fade-up"><WorkflowsTab /></div>}
       {!setupType && discTab === 'pricing' && <div key="pricing" className="animate-fade-up"><PricingTab /></div>}
       {!setupType && discTab === 'support' && <div key="support" className="animate-fade-up"><SupportTab user={user} ssoPayload={ssoPayload} /></div>}

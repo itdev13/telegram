@@ -1,12 +1,13 @@
 /**
  * Shared pill-style tab bar used by both the connected dashboard and the
- * disconnected Get-Started view, so the four tabs (Connections / Automations /
- * Pricing / Support) are always present and look identical in every state.
+ * disconnected Get-Started view, so the tabs (Connections / How it works /
+ * Automations / Pricing / Support) are always present and look identical in every state.
  */
 import { useT } from '../i18n/I18nContext';
 
 export const APP_TABS = [
   { id: 'connections', key: 'tabs.connections' },
+  { id: 'howto', key: 'tabs.howItWorks' },
   { id: 'workflows', key: 'tabs.automations' },
   { id: 'pricing', key: 'tabs.pricing' },
   { id: 'support', key: 'tabs.support', icon: '🆘' },

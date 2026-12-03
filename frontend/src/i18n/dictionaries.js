@@ -23,7 +23,14 @@ const en = {
 
   // Tabs
   'tabs.connections': 'Connections',
+  'tabs.howItWorks': 'How it works',
   'tabs.automations': 'Automations',
+
+  // How it works tab (embedded explainer)
+  'howto.title': 'How the Telegram Message Connector works',
+  'howto.subtitle': 'A short walkthrough of two-way sync, contact fields and contact merging.',
+  'howto.openFull': 'Open in a new tab',
+
   'tabs.pricing': 'Pricing',
   'tabs.support': 'Support',
 

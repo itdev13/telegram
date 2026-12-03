@@ -7,6 +7,7 @@ import WorkflowsTab from './WorkflowsTab';
 import PricingTab from './PricingTab';
 import SupportTab from './SupportTab';
 import TabBar from './TabBar';
+import HowItWorksTab from './HowItWorksTab';
 import { PlusIcon, TelegramIcon, PhoneIcon } from './Icons';
 import { useT } from '../i18n/I18nContext';
 
@@ -151,6 +152,7 @@ export default function ConnectionDashboard({
         </div>
       )}
 
+      {activeTab === 'howto' && <div key="howto" className="animate-fade-up"><HowItWorksTab /></div>}
       {activeTab === 'workflows' && <div key="workflows" className="animate-fade-up"><WorkflowsTab /></div>}
       {activeTab === 'pricing' && <div key="pricing" className="animate-fade-up"><PricingTab /></div>}
       {activeTab === 'support' && <div key="support" className="animate-fade-up"><SupportTab user={user} ssoPayload={ssoPayload} /></div>}
