@@ -16,6 +16,28 @@ import SupportTab from './components/SupportTab';
 import { Loader, AlertCircle, TelegramIcon } from './components/Icons';
 import { useI18n } from './i18n/I18nContext';
 
+// Shown when the GHL authorization token for this location/agency is missing or revoked.
+// Without it, messages are received on Telegram but can't be written into the CRM inbox —
+// so the connection looks "Active" while nothing actually syncs. Prompt a reauthorize.
+function AuthHealthBanner({ t }) {
+  return (
+    <div
+      role="alert"
+      className="mb-6 flex gap-3 p-5 bg-amber-50 rounded-2xl ring-1 ring-amber-300 shadow-[var(--shadow-card)]"
+    >
+      <div className="shrink-0 mt-0.5 text-amber-600"><AlertCircle /></div>
+      <div className="flex-1">
+        <h3 className="text-[15px] font-bold text-amber-900 mb-1">
+          {t('app.authUnhealthyTitle')}
+        </h3>
+        <p className="text-sm text-amber-700 leading-relaxed">
+          {t('app.authUnhealthyBody')}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const { user, loading: ssoLoading, error: ssoError, ssoPayload } = useSso();
   const { applyDetectedLang, t } = useI18n();
@@ -25,6 +47,7 @@ export default function App() {
   const [setupType, setSetupType] = useState(null); // null | 'bot' | 'phone'
   const [errorMsg, setErrorMsg] = useState('');
   const [phoneExpired, setPhoneExpired] = useState(false);
+  const [authHealthy, setAuthHealthy] = useState(true); // GHL authorization token health
   const [discTab, setDiscTab] = useState('connections'); // active tab on the disconnected view
 
   // Fetch config once SSO resolves
@@ -39,6 +62,8 @@ export default function App() {
         if (config.botConnected && config.bot) setBotInfo(config.bot);
         if (config.phoneConnected && config.phone) setPhoneInfo(config.phone);
         setPhoneExpired(!!config.phoneSessionExpired);
+        // authHealthy is undefined on older backends — treat missing as healthy.
+        setAuthHealthy(config.authHealthy !== false);
         setAppState(config.botConnected || config.phoneConnected ? 'connected' : 'disconnected');
       } catch {
         setAppState('disconnected');
@@ -106,6 +131,7 @@ export default function App() {
     return (
       <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
         <Header botConnected={!!botInfo} phoneConnected={!!phoneInfo} />
+        {!authHealthy && <AuthHealthBanner t={t} />}
         <UnlimitedUpgradeBanner locationId={user?.locationId} />
         <WalletBanner user={user} ssoPayload={ssoPayload} />
         {phoneExpired && !phoneInfo && (
@@ -148,6 +174,7 @@ export default function App() {
   return (
     <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
       <Header botConnected={false} phoneConnected={false} />
+      {!authHealthy && <AuthHealthBanner t={t} />}
       <UnlimitedUpgradeBanner locationId={user?.locationId} />
 
       {/* Tabs are always present — hidden only while a setup flow is open so it gets full focus. */}

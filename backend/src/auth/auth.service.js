@@ -3,7 +3,15 @@ const Installation = require('../schemas/installation.schema');
 const CompanyToken = require('../schemas/company-token.schema');
 const CompanyLocation = require('../schemas/company-location.schema');
 const Referral = require('../schemas/referral.schema');
+const AppConfig = require('../schemas/app-config.schema');
 const { formatError } = require('../utils/format-error');
+
+// AppConfig key holding a config-driven { locationId: companyId } override map. When a
+// location can't resolve a company the normal way (CompanyLocation missing / wrong), or
+// its mapped company token is dead, we mint its location token from the company named
+// here instead. Add a row in the DB to repair a location without a redeploy:
+//   AppConfig: { key: 'locationCompanyOverride', map: { '<locationId>': '<companyId>' } }
+const LOCATION_COMPANY_OVERRIDE_KEY = 'locationCompanyOverride';
 
 class AuthService {
   constructor(cryptoService) {
@@ -334,18 +342,18 @@ class AuthService {
       return this.crypto.decrypt(installation.accessToken);
     }
 
-    // Step 2: No tokens — try company token fallback to generate location token
-    const companyLocation = await CompanyLocation.findOne({
-      locationIds: locationId,
-    });
+    // Step 2: No tokens — try company token fallback to generate location token.
+    // Resolve the company to mint from: a config-driven override wins (so a mis-mapped
+    // or broken location can be repaired from the DB), otherwise the CompanyLocation map.
+    const companyId = await this.resolveCompanyId(locationId);
 
-    if (companyLocation) {
+    if (companyId) {
       console.log(
-        `No valid token for ${locationId}, generating from company ${companyLocation.companyId}`,
+        `No valid token for ${locationId}, generating from company ${companyId}`,
       );
 
       const locationToken = await this.generateLocationToken(
-        companyLocation.companyId,
+        companyId,
         locationId,
       );
 
@@ -355,7 +363,7 @@ class AuthService {
       await Installation.findOneAndUpdate(
         { locationId },
         {
-          companyId: companyLocation.companyId,
+          companyId,
           locationId,
           accessToken: this.crypto.encrypt(locationToken.accessToken),
           refreshToken: this.crypto.encrypt(locationToken.refreshToken),
@@ -375,6 +383,69 @@ class AuthService {
     const err = new Error(`No installation for location: ${locationId}`);
     err.statusCode = 401;
     throw err;
+  }
+
+  // ── Resolve which company a location mints its token from ──
+  //
+  // Preference order:
+  //   1. A config-driven override (AppConfig 'locationCompanyOverride' map). Lets support
+  //      repair a mis-mapped or broken location from the DB without a redeploy.
+  //   2. The CompanyLocation map built during the agency OAuth flow.
+  // Returns the companyId string, or null when neither knows this location.
+  async resolveCompanyId(locationId) {
+    try {
+      const overrides = await AppConfig.getMap(LOCATION_COMPANY_OVERRIDE_KEY);
+      if (overrides && overrides[locationId]) {
+        console.log(`[Auth] Using override company ${overrides[locationId]} for location ${locationId}`);
+        return overrides[locationId];
+      }
+    } catch (err) {
+      console.warn(`[Auth] locationCompanyOverride lookup failed for ${locationId} (continuing): ${err.message}`);
+    }
+
+    const companyLocation = await CompanyLocation.findOne({ locationIds: locationId });
+    return companyLocation?.companyId || null;
+  }
+
+  // ── Token health check (non-throwing) ──
+  //
+  // Reports whether this location can currently obtain a valid GHL access token, WITHOUT
+  // throwing — so the UI can warn the merchant ("reauthorize in the Marketplace") instead
+  // of silently failing every inbound message. Returns:
+  //   { healthy: true }
+  //   { healthy: false, reason: 'no_installation' | 'company_token_revoked' | 'token_error',
+  //     companyId?, detail? }
+  async checkTokenHealth(locationId) {
+    // A live location-level token is the happy path.
+    const installation = await Installation.findOne({
+      locationId,
+      $or: [{ status: 'active' }, { status: { $exists: false } }],
+    }).lean();
+
+    if (installation && installation.accessToken) {
+      const fiveMinutesFromNow = new Date(Date.now() + 5 * 60 * 1000);
+      // Not yet near expiry → healthy without any network call.
+      if (!installation.tokenExpiresAt || installation.tokenExpiresAt >= fiveMinutesFromNow) {
+        return { healthy: true };
+      }
+      // Near/after expiry — can we refresh? A refresh needs a valid refresh token OR a
+      // live company token to fall back on. Check the company token below.
+    }
+
+    // No usable location token → everything depends on a live company token.
+    const companyId = await this.resolveCompanyId(locationId);
+    if (!companyId) {
+      return { healthy: false, reason: 'no_installation' };
+    }
+
+    const companyToken = await CompanyToken.findOne({ companyId, isActive: true }).lean();
+    if (!companyToken) {
+      // Either never installed at agency level, or the agency refresh token was revoked
+      // (we set isActive:false on invalid_grant). Both are fixed by reauthorizing.
+      return { healthy: false, reason: 'company_token_revoked', companyId };
+    }
+
+    return { healthy: true };
   }
 
   // ── Upsert referral record ──

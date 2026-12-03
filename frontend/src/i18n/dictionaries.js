@@ -44,6 +44,8 @@ const en = {
   'app.phoneExpiredTitle': 'Action needed: reconnect your Telegram phone',
   'app.phoneExpiredBody': "Due to a temporary glitch on Telegram's side, some phone connections were disconnected. Please reconnect your phone number to resume syncing private messages. We're working closely with the Telegram team to ensure this doesn't happen again. You can reconnect under “Add another connection” below.",
   'app.phoneExpiredBodyDisc': "Due to a temporary glitch on Telegram's side, some phone connections were disconnected. Please reconnect your phone number below to resume syncing private messages. We're working closely with the Telegram team to ensure this doesn't happen again.",
+  'app.authUnhealthyTitle': 'Action needed: reauthorize the app',
+  'app.authUnhealthyBody': "Your Telegram connection is active, but we've lost authorization to write incoming messages into your CRM inbox — so new messages won't appear until it's restored. An agency admin can fix this in one step: reinstall or reauthorize this app from the agency view of your App Marketplace. You won't lose your Telegram connection.",
 
   // How it works
   'howto.twoWayTitle': 'Two-Way Messaging',

@@ -45,10 +45,26 @@ function createSettingsRouter(settingsService, gramJsService, ssoMiddleware, ghl
       // owner must reconnect — surface it so the UI can prompt them.
       const phoneSessionExpired = !!(phoneConfig && !phoneConfig.isActive);
 
+      // GHL authorization health. A revoked/missing agency token makes the connection
+      // look "Active" while nothing actually syncs into Conversations — surface it so the
+      // UI can prompt an agency-level reauthorize instead of showing a false-green status.
+      // Best-effort: never let this break the settings response.
+      let authHealthy = true;
+      let authReason;
+      try {
+        const health = await settingsService.authService.checkTokenHealth(req.params.locationId);
+        authHealthy = health.healthy !== false;
+        if (!authHealthy) authReason = health.reason;
+      } catch (healthErr) {
+        console.warn(`[Settings] auth health check failed for ${req.params.locationId} (continuing): ${healthErr.message}`);
+      }
+
       res.json({
         botConnected,
         phoneConnected,
         phoneSessionExpired,
+        authHealthy,
+        authReason,
         bot: botConnected
           ? {
               username: botConfig.botUsername,
