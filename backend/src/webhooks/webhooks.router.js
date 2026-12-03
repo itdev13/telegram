@@ -7,6 +7,7 @@ const CompanyLocation = require('../schemas/company-location.schema');
 const Referral = require('../schemas/referral.schema');
 const PhoneAuthSession = require('../schemas/phone-auth-session.schema');
 const ContactMapping = require('../schemas/contact-mapping.schema');
+const AppConfig = require('../schemas/app-config.schema');
 const { formatError } = require('../utils/format-error');
 const { ghlSignatureGuard, GHL_WEBHOOK_VERIFY_MODE } = require('./ghl-signature');
 const path = require('path');
@@ -865,6 +866,22 @@ async function handleAppUninstall(
   const locationId = payload.locationId;
   console.log(`App uninstalled for location: ${locationId}`);
 
+  // Config-driven safety net for the "accidental uninstall / reauth churn" case: for
+  // locationIds listed in AppConfig 'preservePhoneOnUninstall', we DON'T tear down the
+  // phone connection — the Telegram session stays live and a reinstall picks it straight
+  // back up. Everything else (token archival, soft-delete, bot/webhook cleanup) still runs.
+  // Empty/absent by default, so normal uninstalls are unaffected. Best-effort — a lookup
+  // failure falls back to the normal (full teardown) behavior.
+  let preservePhone = false;
+  try {
+    preservePhone = await AppConfig.hasValue('preservePhoneOnUninstall', locationId);
+  } catch (cfgErr) {
+    console.warn(`[Uninstall] preservePhoneOnUninstall lookup failed for ${locationId} (full teardown): ${cfgErr.message}`);
+  }
+  if (preservePhone) {
+    console.log(`[Uninstall] Location ${locationId} is allowlisted — preserving phone connection across uninstall`);
+  }
+
   try {
     const installation = await Installation.findOne({ locationId });
 
@@ -905,7 +922,10 @@ async function handleAppUninstall(
 
       // Clean up phone connection if active. Use phoneConfig (the true source of truth)
       // rather than connectionType, so a both-connected location is still cleaned up.
-      if (installation.phoneConfig?.isActive) {
+      // Skipped for allowlisted locations (preservePhone) so an accidental uninstall /
+      // reauth churn doesn't drop the live Telegram session — a reinstall resumes it with
+      // no re-login. Syncing still pauses meanwhile (tokens were cleared above).
+      if (installation.phoneConfig?.isActive && !preservePhone) {
         try {
           await connectionManager.disconnect(locationId);
         } catch (err) {
@@ -915,16 +935,18 @@ async function handleAppUninstall(
       }
     }
 
-    // Clean up Telegram webhook
-    const botToken = await settingsService.getBotToken(locationId);
-    if (botToken) {
-      await telegramService.deleteWebhook(botToken);
+    // Clean up Telegram bot (webhook + config) — skipped for allowlisted locations so a
+    // both-connected location keeps its bot too and a reinstall resumes everything.
+    if (!preservePhone) {
+      const botToken = await settingsService.getBotToken(locationId);
+      if (botToken) {
+        await telegramService.deleteWebhook(botToken);
+      }
+      await Installation.updateOne({ locationId }, { telegramConfig: null });
     }
 
-    // Clear Telegram bot config
-    await Installation.updateOne({ locationId }, { telegramConfig: null });
-
-    // Clean up any pending phone auth sessions
+    // Clean up any pending phone auth sessions (transient half-finished logins — always
+    // safe to drop; this is NOT the live session, which lives in phoneConfig).
     await PhoneAuthSession.deleteOne({ locationId });
 
     // Update referral status
