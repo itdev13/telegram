@@ -6,7 +6,21 @@
 import { useState } from 'react';
 import { useT } from '../i18n/I18nContext';
 
-const UNLIMITED_URL = 'https://marketplace.gohighlevel.com/integration/6ade1ee4da6630d0a9287b22';
+// The Telegram Unlimited app id on the marketplace.
+const UNLIMITED_APP_ID = '6ade1ee4da6630d0a9287b22';
+// Public marketplace listing — fallback when we don't know the user's CRM domain.
+const UNLIMITED_URL = `https://marketplace.gohighlevel.com/integration/${UNLIMITED_APP_ID}`;
+
+// Build the link to open Unlimited. Prefer an in-CRM deep link on the user's OWN domain
+// (so they land on the app inside their account, not the public marketplace page). We only
+// have the CRM origin when SSO captured it from the iframe's parent; otherwise fall back to
+// the marketplace URL.
+function buildUnlimitedUrl(crmOrigin, locationId) {
+  if (crmOrigin && locationId) {
+    return `${crmOrigin}/v2/location/${locationId}/integration/${UNLIMITED_APP_ID}`;
+  }
+  return UNLIMITED_URL;
+}
 
 const DISMISS_KEY = 'tg_unlimited_banner_dismissed';
 
@@ -26,7 +40,7 @@ function PlaneIcon({ className = '' }) {
   );
 }
 
-export default function UnlimitedUpgradeBanner({ locationId }) {
+export default function UnlimitedUpgradeBanner({ locationId, crmOrigin }) {
   const t = useT();
   const [hidden, setHidden] = useState(() => {
     try {
@@ -115,7 +129,7 @@ export default function UnlimitedUpgradeBanner({ locationId }) {
         {/* CTA */}
         <div className="flex-shrink-0">
           <a
-            href={UNLIMITED_URL}
+            href={buildUnlimitedUrl(crmOrigin, locationId)}
             target="_blank"
             rel="noopener noreferrer"
             className="group relative inline-flex items-center gap-1.5 bg-white text-[#0a5a86] text-sm font-bold px-5 py-2.5 rounded-xl shadow-[0_8px_20px_-6px_rgba(0,0,0,0.35)] hover:shadow-[0_10px_26px_-6px_rgba(0,0,0,0.45)] hover:-translate-y-0.5 transition-all"

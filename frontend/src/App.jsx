@@ -40,7 +40,7 @@ function AuthHealthBanner({ t }) {
 }
 
 export default function App() {
-  const { user, loading: ssoLoading, error: ssoError, ssoPayload } = useSso();
+  const { user, loading: ssoLoading, error: ssoError, ssoPayload, crmOrigin } = useSso();
   const { applyDetectedLang, t } = useI18n();
   const [appState, setAppState] = useState('loading'); // loading | error | disconnected | connected
   const [botInfo, setBotInfo] = useState(null);
@@ -133,7 +133,7 @@ export default function App() {
       <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
         <Header botConnected={!!botInfo} phoneConnected={!!phoneInfo} />
         {!authHealthy && <AuthHealthBanner t={t} />}
-        <UnlimitedUpgradeBanner locationId={user?.locationId} />
+        <UnlimitedUpgradeBanner locationId={user?.locationId} crmOrigin={crmOrigin} />
         <WalletBanner user={user} ssoPayload={ssoPayload} />
         {phoneExpired && !phoneInfo && (
           <div className="mb-6 flex gap-3 p-5 bg-amber-50 rounded-2xl ring-1 ring-amber-200 shadow-[var(--shadow-card)]">
@@ -176,7 +176,7 @@ export default function App() {
     <div className="max-w-5xl mx-auto px-6 py-8 min-h-screen">
       <Header botConnected={false} phoneConnected={false} />
       {!authHealthy && <AuthHealthBanner t={t} />}
-      <UnlimitedUpgradeBanner locationId={user?.locationId} />
+      <UnlimitedUpgradeBanner locationId={user?.locationId} crmOrigin={crmOrigin} />
 
       {/* Tabs are always present — hidden only while a setup flow is open so it gets full focus. */}
       {!setupType && (

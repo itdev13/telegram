@@ -6,6 +6,11 @@ export default function useSso() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [ssoPayload, setSsoPayload] = useState(null);
+  // The parent CRM's origin (e.g. https://app.leadbude.de). Captured from the postMessage
+  // event.origin during SSO — it's the only way to learn the CRM domain from inside the
+  // iframe (window.parent.location is cross-origin and blocked). Used to deep-link into
+  // sibling apps in the SAME CRM instead of the public marketplace. null until SSO resolves.
+  const [crmOrigin, setCrmOrigin] = useState(null);
 
   const decryptPayload = useCallback(async (encryptedPayload) => {
     try {
@@ -49,6 +54,8 @@ export default function useSso() {
     const handleMessage = (event) => {
       if (event.data?.message === 'REQUEST_USER_DATA_RESPONSE') {
         clearTimeout(timeout);
+        // event.origin is the parent CRM's real domain — capture it for in-CRM deep links.
+        if (event.origin && /^https?:\/\//.test(event.origin)) setCrmOrigin(event.origin);
         decryptPayload(event.data.payload);
       }
     };
@@ -66,5 +73,5 @@ export default function useSso() {
     };
   }, [decryptPayload]);
 
-  return { user, loading, error, ssoPayload };
+  return { user, loading, error, ssoPayload, crmOrigin };
 }
